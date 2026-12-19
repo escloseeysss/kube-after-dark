@@ -4,9 +4,9 @@
 
 [**▶ Play in English**](https://escloseeysss.github.io/kube-after-dark/) · [**Играть на русском**](https://escloseeysss.github.io/kube-after-dark/?lang=ru) · [Download for offline play](https://github.com/escloseeysss/kube-after-dark/archive/refs/heads/main.zip)
 
-[![Checkout incident with healthy pods in the simulated terminal](assets/checkout.png)](https://escloseeysss.github.io/kube-after-dark/)
+Six Kubernetes incidents, three pairs of identical alerts. Use the simulated `kubectl` terminal to find two clues, choose a fix and verify recovery. Compare both nights and download your postmortem or shift report as Markdown.
 
-Each pair starts with the same alert and the same terminal output. Find two pieces of evidence, pick an intervention and verify recovery. Clear both nights to see the lines that changed.
+[Example postmortem](https://escloseeysss.github.io/kube-after-dark/?example=worker-2#postmortem) · [Example shift summary](https://escloseeysss.github.io/kube-after-dark/?example=summary#results) · [Suggest an incident pair](https://github.com/escloseeysss/kube-after-dark/issues/new?template=incident-pair.yml)
 
 | UTC | Pager | First shift | Same alert, new cause |
 | --- | --- | --- | --- |
@@ -14,20 +14,18 @@ Each pair starts with the same alert and the same terminal output. Find two piec
 | 03:42 | Invoice workers keep restarting | [Night 1](https://escloseeysss.github.io/kube-after-dark/#worker-1) | [Night 2](https://escloseeysss.github.io/kube-after-dark/#worker-2) |
 | 04:53 | An exchange rate rollout stalls | [Night 1](https://escloseeysss.github.io/kube-after-dark/#rollout-1) | [Night 2](https://escloseeysss.github.io/kube-after-dark/#rollout-2) |
 
-## Take a shift
+Type `help` or try `k get pods` at checkout. Tab completes commands and ↑ / ↓ recall history. For offline play, extract the ZIP and open `docs/index.html`. No shell, cluster or kubeconfig is used. The active shift resets on reload. Personal bests stay in local browser storage when available.
 
-- Pick a check, press its number or type a supported `kubectl` command. Try `k get pods` in the first incident. Tab completes commands and ↑ / ↓ browse history.
-- Start each night with 100 points. Checks are free. A hint costs 15 points and a wrong fix costs 20. Share a challenge from the footer or copy your score after recovery.
-- For a team drill, give two people opposite nights of the same alert. Ask them to agree on a fix before they compare logs.
-
-For offline play, extract the ZIP and open `docs/index.html`. The app uses local assets and short synthetic command outputs. It never runs a shell or reads a kubeconfig. Best scores stay in your browser.
-
-## Test
+## Development
 
 [![CI](https://github.com/escloseeysss/kube-after-dark/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/escloseeysss/kube-after-dark/actions/workflows/ci.yml)
 
-Run `node --test tests/*.test.cjs` with Node.js 22+ to check the scenarios, command parser and scoring. CI also plays all six incidents in offline Chrome with desktop and mobile layouts. With Chrome installed, run `npm ci --prefix tests --ignore-scripts` followed by `node tests/browser.mjs` to repeat the run.
+```sh
+bun install --frozen-lockfile --ignore-scripts
+bun --bun run build
+npm ci --prefix tests --ignore-scripts
+node --test tests/*.test.cjs
+node tests/browser.mjs
+```
 
-Have another pair in mind? [Suggest two causes for one alert](https://github.com/escloseeysss/kube-after-dark/issues/new?template=incident-pair.yml). Please use fictional examples.
-
-[Manrope](https://github.com/google/fonts/tree/main/ofl/manrope) is bundled under the [SIL Open Font License](docs/font/OFL.txt).
+The last step needs Chrome. GitHub Pages serves `docs/` from `main`. [Font licenses](docs/assets/fonts/SOURCES.md).

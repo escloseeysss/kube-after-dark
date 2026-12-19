@@ -4,7 +4,7 @@ const {readFileSync} = require("node:fs");
 const vm = require("node:vm");
 const path = require("node:path");
 
-const load = file => readFileSync(path.join(__dirname, "../docs", file + ".js"), "utf8");
+const load = file => readFileSync(path.join(__dirname, "../docs/assets", file + ".js"), "utf8");
 const {Shift, pairs} = vm.runInNewContext([
   "game", "cases/checkout", "cases/worker", "cases/rollout"
 ].map(load).join("\n") + "\n;({Shift,pairs})");

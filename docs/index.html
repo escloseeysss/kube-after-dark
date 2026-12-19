@@ -1,57 +1,663 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0a0d16">
-  <meta name="description" content="Six Kubernetes incidents in three pairs. Identical alerts, different causes. Diagnose each one in a simulated kubectl terminal and verify your fix.">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#09090b">
+  <meta name="description" content="Six simulated Kubernetes incidents. Investigate alerts with kubectl, verify your fixes and compare incident postmortems.">
   <meta property="og:title" content="Kube After Dark · Same alert, different cause">
   <meta property="og:description" content="A Kubernetes night shift in your browser. Can you solve both versions of each page?">
   <meta property="og:image" content="https://escloseeysss.github.io/kube-after-dark/preview.png">
   <meta property="og:image:alt" content="Kube After Dark. Same alert, different cause. Six Kubernetes incidents to solve in your browser.">
   <meta name="twitter:card" content="summary_large_image">
   <title>Kube After Dark · Kubernetes on call</title>
-  <link rel="icon" href="pager.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css">
-  <script defer src="game.js"></script>
-  <script defer src="cases/checkout.js"></script>
-  <script defer src="cases/worker.js"></script>
-  <script defer src="cases/rollout.js"></script>
-  <script defer src="shell.js"></script>
-  <script defer src="app.js"></script>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/game.js"></script>
+  <script defer src="assets/cases/checkout.js"></script>
+  <script defer src="assets/cases/worker.js"></script>
+  <script defer src="assets/cases/rollout.js"></script>
+  <script defer src="assets/shell.js"></script>
+  <script defer src="assets/hero.js"></script>
+  <script defer src="assets/journal.js"></script>
+  <script defer src="assets/findings.js"></script>
+  <script defer src="assets/postmortem.js"></script>
+  <script defer src="assets/results.js"></script>
+  <script defer src="assets/terminal.js"></script>
 </head>
-<body>
-  <header>
-    <div class="brand"><img src="pager.svg" width="38" height="38" alt="">Kube After Dark</div>
-    <nav>
-      <button id="picker"></button>
-      <button id="language"></button>
-      <a id="github" target="_blank" rel="noopener noreferrer" href="https://github.com/escloseeysss/kube-after-dark"></a>
+
+<body class="bg-ink text-paper font-display antialiased">
+  <div class="frame relative mx-auto grid" id="top">
+    <header class="navbar rule relative flex items-center justify-between">
+      <a class="wordmark inline-flex items-center gap-2 sm:gap-3 font-bold tracking-tight" href="#top" aria-label="Kube After Dark">
+        <img src="assets/mark.svg" alt="" width="34" height="34">
+        Kube After Dark
+      </a>
+      <nav class="flex items-center" aria-label="Навигация" data-label="nav">
+        <a class="nav-link jump-link inline-flex items-center gap-2" href="#journal">
+          <span class="max-sm:sr-only" data-text="logLink">Журнал</span>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+            <path d="M8 1v13M2.5 8.5 8 14l5.5-5.5"/>
+          </svg>
+        </a>
+        <button type="button" class="nav-link inline-flex items-center gap-2" id="help" aria-haspopup="dialog">
+          <svg class="help-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M3 2.5h14v15H3zM7.6 7.5a2.4 2.4 0 1 1 4 1.8c-1 .7-1.6.9-1.6 2.4M10 13.1v1.6"/>
+          </svg>
+          <span class="max-sm:sr-only" data-text="guide">Как играть</span>
+        </button>
+        <a class="nav-link inline-flex items-center gap-0.5 sm:gap-1.5" href="https://github.com/escloseeysss/kube-after-dark" target="_blank" rel="noopener noreferrer">
+          <span>GitHub</span>
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M3 13 13 3M3.5 3H13v9.5"/>
+          </svg>
+        </a>
+        <div class="langs flex items-center font-mono" role="group" aria-label="Язык" data-label="language">
+          <button type="button" lang="ru" aria-label="Русский" data-lang="ru" aria-pressed="true">RU</button>
+          <span aria-hidden="true">/</span>
+          <button type="button" lang="en" aria-label="English" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+      </nav>
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+    </header>
+
+    <main class="hero grid" aria-labelledby="title">
+      <div class="brief relative justify-center">
+        <p class="eyebrow flex items-center gap-2 lg:gap-3 micro" lang="en">
+          <svg aria-hidden="true" width="22" height="14" viewBox="0 0 22 14" class="text-signal" stroke="currentColor" stroke-width="3">
+            <path d="M2 13 8 1M8 13l6-12m0 12 6-12"/>
+          </svg>
+          Kubernetes simulator
+        </p>
+        <h1 id="title" class="font-bold tracking-tight leading-[0.95] min-[53.01rem]:text-[clamp(2.5rem,5vw,5.5rem)]">
+          <span data-text="first">Ночная</span> <br><span data-text="second">смена</span><span class="cursor-mark" aria-hidden="true"></span>
+        </h1>
+        <p class="summary text-pretty" id="summary" aria-live="polite" aria-atomic="true">Все поды в статусе Running. Шлюз отвечает 503 на каждый заказ. Найди причину сбоя.</p>
+        <div class="launch flex max-sm:items-center sm:flex-col sm:items-start">
+          <a id="start" class="cta group inline-flex items-center justify-between bg-signal text-ink font-bold"
+             href="#terminal">
+            <span data-text="start">Начать смену</span>
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 class="motion-safe:transition-transform motion-safe:group-hover:translate-x-1">
+              <path d="M2.5 12h18M13 4l8 8-8 8"/>
+            </svg>
+          </a>
+          <p class="hint items-center gap-2.5">
+            <svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="m1 3 5 5-5 5m7-1h7"/>
+            </svg>
+            <span data-text="hint">В браузере, без кластера</span>
+          </p>
+        </div>
+      </div>
+
+      <figure class="visual relative isolate overflow-hidden" aria-label="Сигнал инцидента" data-label="signal">
+        <div class="grid-plane absolute inset-0 pointer-events-none" aria-hidden="true"></div>
+        <div class="hud upper micro absolute inset-x-0 flex justify-between">
+          <p class="flex items-center gap-2.5">
+            <span class="signal-dot bg-signal" aria-hidden="true"></span>
+            <span data-text="alert">Алерт</span> <span class="slash">/</span> <span id="service">checkout</span>
+          </p>
+          <time id="clock" datetime="02:17">02:17 UTC</time>
+        </div>
+
+        <div class="terrain absolute inset-x-0" id="terrain" aria-hidden="true">
+          <img src="assets/checkout.webp" fetchpriority="high" class="active" width="2000" height="1300" alt="">
+          <img src="assets/worker.webp" fetchpriority="low" width="2000" height="1300" alt="">
+          <img src="assets/rollout.webp" fetchpriority="low" width="2000" height="1300" alt="">
+          <div class="probe"></div>
+          <div class="marker text-signal">
+            <div class="plumb"></div>
+            <div class="target"><i></i></div>
+            <svg class="leader" width="78" height="44" viewBox="0 0 78 44" fill="none" stroke="currentColor">
+              <path d="M1 43 43 1h35"/>
+            </svg>
+            <span class="reading font-mono"><b id="metric">HTTP 503</b><span id="value">100%</span></span>
+          </div>
+        </div>
+        <div class="calibration absolute" aria-hidden="true"></div>
+        <figcaption class="hud lower micro absolute inset-x-0 flex items-center justify-between">
+          <span>ns <span class="slash">/</span> <span id="namespace">shop</span></span>
+          <span class="sr-only" id="description">HTTP 503 · 100%</span>
+          <span class="coords inline-flex items-center gap-4" aria-hidden="true">
+            <span>X <b id="x">0551</b></span><span>Y <b id="y">0101</b></span>
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 15 15" stroke="currentColor" fill="none">
+              <path d="M0 7.5h5m5 0h5M7.5 0v5m0 5v5M2.5 2.5h10v10h-10z"/>
+            </svg>
+          </span>
+        </figcaption>
+      </figure>
+    </main>
+
+    <nav class="switcher rule relative grid" aria-label="Выбор инцидента" data-label="chooser">
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div class="switch-head items-center justify-between">
+        <div class="counter-label micro items-center">
+          <span data-text="incident">Инцидент</span>
+          <span class="counter"><b id="number">01</b> <span class="slash">/</span> 03</span>
+        </div>
+        <div class="arrows flex">
+          <button type="button" data-step="-1" data-label="previous" aria-label="Предыдущий инцидент">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M18 10H2m7-7-7 7 7 7"/>
+            </svg>
+          </button>
+          <button type="button" data-step="1" data-label="next" aria-label="Следующий инцидент">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M2 10h16M11 3l7 7-7 7"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="scenarios flex items-stretch justify-between">
+        <button class="case" type="button" aria-pressed="true" data-case="0">
+          <span class="micro">02:17</span><span>Checkout</span>
+        </button>
+        <button class="case" type="button" aria-pressed="false" data-case="1">
+          <span class="micro">03:42</span><span>Workers</span>
+        </button>
+        <button class="case" type="button" aria-pressed="false" data-case="2">
+          <span class="micro">04:53</span><span>Rollout</span>
+        </button>
+      </div>
     </nav>
-  </header>
-  <main>
-    <section id="page" aria-labelledby="title"></section>
-    <div class="workspace">
-      <section id="shell" aria-labelledby="context">
-        <div class="toolbar"><div id="context"></div><button id="help"></button></div>
-        <div id="screen" role="log" tabindex="0"></div>
-        <div id="overflow"></div>
-        <div id="tip"></div>
-        <form id="prompt">
-          <span aria-hidden="true">❯</span>
-          <input id="line" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" maxlength="160" placeholder="kubectl …">
-          <button id="run" type="submit"></button>
-        </form>
-      </section>
-      <section id="play" aria-labelledby="stage"></section>
+  </div>
+
+  <section class="journal relative mx-auto" id="journal" aria-labelledby="journal-title" tabindex="-1">
+    <div class="journal-head rule relative">
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div>
+        <h2 id="journal-title" class="font-bold tracking-tight" data-text="journal">Журнал инцидентов</h2>
+        <p data-text="intro">Во вторую ночь алерты те же, а причины другие.</p>
+      </div>
+      <div class="nights inline-flex" role="group" aria-label="Выбор ночи" data-label="chooseNight">
+        <button type="button" data-night="1" aria-pressed="true"><span data-text="nightOne">Ночь 01</span></button>
+        <button type="button" data-night="2" aria-pressed="false"><span data-text="nightTwo">Ночь 02</span></button>
+      </div>
     </div>
-    <footer><span id="status"></span><div><button id="guide"></button><button id="share"></button></div></footer>
-  </main>
-  <dialog id="dialog" aria-labelledby="modal-title">
-    <div class="dialog-head"><h2 id="modal-title"></h2><button id="close" autofocus></button></div>
-    <div id="content"></div>
+
+    <div class="column-guide log-grid micro" aria-hidden="true">
+      <div class="event-time"><span data-text="utc">Время / UTC</span><span data-text="severity">Уровень</span></div>
+      <div class="event-info"><span data-text="incident">Инцидент</span><span data-text="signalColumn">Сигнал</span></div>
+    </div>
+    <div id="entries"></div>
+
+    <div class="log-end rule relative flex items-center justify-between">
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="key-guide flex items-center gap-2">
+        <kbd>↑</kbd><kbd>↓</kbd><span data-text="navigate">Выбор строки</span>
+        <kbd>↵</kbd><span data-text="toggle">Открыть или свернуть</span>
+      </span>
+      <a href="#results" class="to-results inline-flex items-center gap-2">
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 17V9m6 8V3m6 14V6"/></svg>
+        <span data-text="resultsTitle">Итоги смены</span><span id="log-count" class="font-mono"></span>
+      </a>
+      <a href="#top" class="inline-flex items-center gap-2">
+        <span data-text="back">К началу</span>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M10 18V2M3 9l7-7 7 7"/>
+        </svg>
+      </a>
+    </div>
+
+    <template id="entry-template">
+      <article class="event">
+        <h3>
+          <button class="event-toggle log-grid relative w-full text-left" type="button" aria-expanded="false">
+            <span class="event-time font-mono">
+              <time></time>
+              <span class="severity"><span aria-hidden="true"><i></i><i></i><i></i></span><b></b></span>
+            </span>
+            <span class="event-info">
+              <span class="event-title"></span>
+              <span class="trace">
+                <svg aria-hidden="true" viewBox="0 0 115 28" preserveAspectRatio="none" fill="none" stroke="currentColor">
+                  <polyline stroke-linejoin="round" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
+                </svg>
+                <span class="latest font-mono"></span>
+              </span>
+              <span class="fold" aria-hidden="true"></span>
+            </span>
+          </button>
+        </h3>
+        <div class="event-body log-grid" hidden>
+          <figure class="plot">
+            <figcaption class="flex items-baseline justify-between">
+              <span class="measure micro"></span>
+              <span class="reading-value font-mono"></span>
+            </figcaption>
+            <div class="history relative">
+              <svg aria-hidden="true" viewBox="0 0 115 28" preserveAspectRatio="none" fill="none">
+                <polyline stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+              </svg>
+              <div class="sample" aria-hidden="true"><i></i></div>
+              <input type="range" min="1" max="24" value="24" step="1">
+            </div>
+            <div class="axis flex items-center justify-between font-mono" aria-hidden="true">
+              <span class="sample-number"></span><span class="normal"></span>
+            </div>
+          </figure>
+
+          <div class="report">
+            <p class="metadata micro flex flex-wrap items-center">
+              <span class="ticket"></span><span class="slash">/</span><span class="ns"></span>
+            </p>
+            <p class="details text-pretty"></p>
+            <div class="report-actions flex items-center">
+              <a href="#terminal" class="cta group inline-flex items-center justify-between bg-signal text-ink font-bold">
+                <span class="open-text"></span>
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.8" class="motion-safe:transition-transform motion-safe:group-hover:translate-x-1">
+                  <path d="M2.5 12h18M13 4l8 8-8 8"/>
+                </svg>
+              </a>
+              <button type="button" class="copy-link inline-flex items-center gap-2" aria-label="Скопировать ссылку">
+                <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                  <path d="m9 15 6-6m-5 9-1.8 1.8a4.25 4.25 0 0 1-6-6L7 9a4.25 4.25 0 0 1 6 0m1-3 1.8-1.8a4.25 4.25 0 0 1 6 6L17 15a4.25 4.25 0 0 1-6 0"/>
+                </svg>
+                <span aria-live="polite"></span>
+              </button>
+            </div>
+            <input class="manual-copy font-mono" type="text" hidden readonly>
+          </div>
+        </div>
+      </article>
+    </template>
+  </section>
+
+  <section id="terminal" class="workspace relative mx-auto" aria-labelledby="incident-name" data-phase="inspect" tabindex="-1">
+    <header class="dispatch relative rule">
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div class="dispatch-map" aria-hidden="true">
+        <img id="dispatch-art" alt="" width="2000" height="1300">
+        <i></i>
+      </div>
+      <div class="dispatch-meta micro flex items-center">
+        <a href="#journal" class="inline-flex items-center gap-2">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M18 10H2m7-7-7 7 7 7"/></svg>
+          <span data-text="logLink">Журнал</span>
+        </a>
+        <span class="slash">/</span><span id="dispatch-id"></span>
+        <span class="slash">/</span><span id="dispatch-night"></span>
+        <time id="dispatch-time"></time>
+      </div>
+      <div class="dispatch-title flex items-center">
+        <h2 id="incident-name" class="font-bold tracking-tight"></h2>
+        <span id="dispatch-level" class="micro"></span>
+      </div>
+      <p id="dispatch-brief" class="text-pretty"></p>
+    </header>
+
+    <div class="desk relative rule grid">
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <section class="console flex flex-col" aria-labelledby="console-name">
+        <div class="desk-bar flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <svg class="text-signal" width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.75" aria-hidden="true">
+              <path d="m2 4 6 6-6 6m8-1h8"/>
+            </svg>
+            <h3 id="console-name" class="font-mono font-normal">kubectl</h3>
+            <span class="slash">/</span><span id="active-ns" class="font-mono"></span>
+          </div>
+          <div class="console-tools flex items-center">
+            <button type="button" id="commands"><span data-text="catalog">Команды</span></button>
+            <button type="button" id="erase" data-label="clear" aria-label="Очистить вывод">
+              <svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.5" fill="none" aria-hidden="true">
+                <path d="M2 4h16M2 9h11M2 14h7m4-2 5 5m-5 0 5-5"/>
+              </svg>
+            </button>
+            <button type="button" id="expand" data-label="expand" aria-label="Развернуть терминал" aria-pressed="false">
+              <svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true">
+                <path d="M2 8V2h6m4 0h6v6m0 4v6h-6m-4 0H2v-6"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div id="console-log" class="font-mono" role="log" tabindex="0" aria-label="Вывод команд" data-label="output" aria-relevant="additions"></div>
+        <div id="console-tip" class="console-tip" role="status"></div>
+        <form id="command-form" class="font-mono" autocomplete="off">
+          <span aria-hidden="true" class="chevron"></span>
+          <input type="text" id="command" spellcheck="false" autocorrect="off" autocapitalize="off"
+                 maxlength="160" enterkeyhint="go" data-label="input" aria-label="Команда kubectl">
+          <button id="execute" type="submit" class="inline-flex items-center justify-center gap-3" data-label="run" aria-label="Выполнить">
+            <span data-text="run">Выполнить</span>
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M17 3v10H3m5-5-5 5 5 5"/>
+            </svg>
+          </button>
+        </form>
+        <div class="console-footer flex items-center justify-between">
+          <div class="console-keys flex items-center gap-2">
+            <kbd>Tab</kbd><span data-text="complete">Дополнить</span>
+            <kbd>↑ ↓</kbd><span data-text="history">История</span>
+            <kbd>Ctrl L</kbd><span data-text="shortClear">Очистить</span>
+          </div>
+          <span class="sim-caption micro" data-text="sim">Симуляция</span>
+          <div class="langs flex items-center font-mono" role="group" aria-label="Язык терминала" data-label="consoleLanguage">
+            <button type="button" lang="ru" aria-label="Русский" data-lang="ru" aria-pressed="true">RU</button>
+            <span aria-hidden="true">/</span>
+            <button type="button" lang="en" aria-label="English" data-lang="en" aria-pressed="false">EN</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="inspector flex flex-col" aria-labelledby="phase-title">
+        <div class="desk-bar flex items-center justify-between">
+          <h3 id="phase-title" class="font-bold"></h3>
+          <button id="get-hint" class="inline-flex items-center gap-2" type="button">
+            <svg width="15" height="18" viewBox="0 0 16 20" stroke="currentColor" fill="none" stroke-width="1.45" aria-hidden="true">
+              <path d="M5.5 14C5.5 11 2 11 2 7a6 6 0 0 1 12 0c0 4-3.5 4-3.5 7zM5.5 17h5M6.5 19h3"/>
+            </svg>
+            <span data-text="hintButton">Подсказка</span><span id="hint-cost" class="font-mono">−15</span>
+          </button>
+        </div>
+        <div id="quick-checks"></div>
+        <div id="progress-note" hidden>
+          <p id="phase-message"></p>
+          <code id="verify-preview"></code>
+        </div>
+        <div class="investigation-end">
+          <div class="evidence flex items-center gap-3" role="status">
+            <span data-text="evidence">Улики</span>
+            <strong id="clue-count" class="font-mono"></strong>
+            <span class="segments flex" aria-hidden="true"><i></i><i></i></span>
+            <span id="points" class="font-mono"></span>
+          </div>
+          <button type="button" id="choose-fix" class="primary-action cta" aria-haspopup="dialog">
+            <span data-text="fix">Выбрать решение</span>
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 12h18M13 4l8 8-8 8"/></svg>
+          </button>
+          <button type="button" id="verify-command" class="primary-action cta" hidden>
+            <span data-text="verify">Проверить сервис</span>
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M17 3v10H3m5-5-5 5 5 5"/></svg>
+          </button>
+          <a id="open-postmortem" class="primary-action cta" href="#postmortem" hidden>
+            <span data-text="pmOpen">Открыть разбор</span>
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 2v16m-7-7 7 7 7-7"/></svg>
+          </a>
+        </div>
+      </section>
+    </div>
+
+    <div class="desk-foot rule relative flex items-center justify-between">
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <p class="flex items-center gap-3">
+        <svg width="15" height="16" viewBox="0 0 15 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+          <path d="M1 6v9h13V6zM4 6V4a3.5 3.5 0 0 1 7 0v2m-3.5 3v3"/>
+        </svg>
+        <span data-text="local">Симуляция без подключения к кластеру</span>
+      </p>
+      <button id="restart" type="button" class="inline-flex items-center gap-2">
+        <svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M2 2v5h5M2.5 7A6.8 6.8 0 1 1 3 12"/>
+        </svg>
+        <span data-text="restart">Начать заново</span>
+      </button>
+    </div>
+  </section>
+
+  <section id="postmortem" class="pm relative mx-auto" aria-labelledby="pm-title" tabindex="-1" hidden>
+    <header class="pm-head rule relative">
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div class="pm-nav flex items-center justify-between">
+        <div class="pm-ref micro flex items-center">
+          <a href="#terminal" class="pm-terminal inline-flex items-center gap-2">
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M18 10H2m7-7-7 7 7 7"/></svg>
+            <span data-text="pmTerminal">Терминал</span>
+          </a>
+          <span class="slash">/</span><span id="pm-ticket"></span><span class="slash">/</span><span id="pm-night"></span>
+        </div>
+        <div class="langs flex items-center font-mono" role="group" aria-label="Язык разбора" data-label="pmLanguage">
+          <button type="button" lang="ru" aria-label="Русский" data-lang="ru" aria-pressed="true">RU</button>
+          <span aria-hidden="true">/</span>
+          <button type="button" lang="en" aria-label="English" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+      </div>
+      <div class="pm-heading flex items-center justify-between">
+        <h2 class="font-bold tracking-tight" id="pm-title" data-text="pmTitle">Разбор инцидента</h2>
+        <a id="pm-save" class="inline-flex items-center justify-center gap-3" aria-label="Скачать разбор в Markdown" data-label="pmDownload" download>
+          <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M2 12v5h16v-5"/></svg>
+          <span data-text="pmSave">Скачать .md</span>
+        </a>
+      </div>
+    </header>
+
+    <div class="pm-body rule relative grid">
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <aside class="pm-facts flex flex-col" aria-labelledby="pm-incident">
+        <div class="pm-impact">
+          <div class="pm-time flex items-center justify-between micro">
+            <span id="pm-state" class="inline-flex items-center gap-2"></span>
+            <time id="pm-time"></time>
+          </div>
+          <h3 id="pm-incident" class="font-bold"></h3>
+          <p id="pm-effect" class="pm-copy"></p>
+        </div>
+        <figure class="pm-plot">
+          <figcaption class="flex items-center justify-between gap-2">
+            <span class="measure micro"></span>
+            <span class="reading-value font-mono"></span>
+          </figcaption>
+          <div class="history relative">
+            <svg aria-hidden="true" viewBox="0 0 115 28" preserveAspectRatio="none" fill="none">
+              <defs>
+                <pattern id="pm-hatch" width="5" height="5" patternUnits="userSpaceOnUse">
+                  <path d="M-1 1 1-1M0 5 5 0M4 6 6 4" stroke="currentColor" stroke-width=".55"/>
+                </pattern>
+              </defs>
+              <polygon fill="url(#pm-hatch)" opacity=".38"/>
+              <polyline stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+            </svg>
+            <div class="sample" aria-hidden="true"><i></i></div>
+            <input type="range" min="1" max="24" step="1" value="24">
+          </div>
+          <div class="axis flex items-center justify-between font-mono" aria-hidden="true">
+            <span class="sample-number"></span><span class="normal"></span>
+          </div>
+        </figure>
+        <dl class="pm-context font-mono">
+          <div><dt data-text="pmService">Сервис</dt><dd id="pm-service"></dd></div>
+          <div><dt>Namespace</dt><dd id="pm-ns"></dd></div>
+          <div><dt data-text="pmSeverity">Уровень</dt><dd id="pm-sev"></dd></div>
+        </dl>
+      </aside>
+
+      <div class="pm-analysis">
+        <section class="pm-step">
+          <h3 class="micro"><span>01</span><span data-text="pmCause">Первопричина</span></h3>
+          <h4 id="pm-headline" class="font-bold text-balance"></h4>
+          <p id="pm-cause" class="pm-copy"></p>
+          <details id="pm-evidence" class="pm-drawer">
+            <summary>
+              <svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.65" aria-hidden="true"><path d="m2 4 6 6-6 6m8-1h8"/></svg>
+              <span data-text="pmEvidence">Улики из терминала</span><span class="pm-tally font-mono">02</span><i class="fold" aria-hidden="true"></i>
+            </summary>
+            <div class="pm-output"></div>
+          </details>
+          <details id="pm-attempts" class="pm-drawer" hidden>
+            <summary>
+              <span data-text="pmAttempts">Что не сработало</span><span class="pm-tally font-mono"></span><i class="fold" aria-hidden="true"></i>
+            </summary>
+            <div class="pm-output"></div>
+          </details>
+        </section>
+        <section class="pm-step">
+          <h3 class="micro"><span>02</span><span data-text="pmFix">Исправление</span></h3>
+          <p id="pm-fix" class="pm-copy"></p>
+          <details id="pm-check" class="pm-drawer">
+            <summary>
+              <svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.65" aria-hidden="true"><path d="m2 10 5 5L18 4"/></svg>
+              <span id="pm-restored"></span><i class="fold" aria-hidden="true"></i>
+            </summary>
+            <div class="pm-output"></div>
+          </details>
+        </section>
+        <section class="pm-step">
+          <h3 class="micro"><span>03</span><span data-text="pmPrevent">Как избежать повторения</span></h3>
+          <p id="pm-prevent" class="pm-copy"></p>
+          <a id="pm-docs" class="inline-flex items-center gap-2" target="_blank" rel="noopener noreferrer">
+            <span data-text="pmDocs">Документация Kubernetes</span>
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 13 13 3M3.5 3H13v9.5"/></svg>
+          </a>
+        </section>
+      </div>
+    </div>
+    <footer class="pm-foot rule relative flex items-center justify-between">
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <a href="#journal" class="pm-journal inline-flex items-center gap-2">
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 4h3m3 0h10M2 10h3m3 0h10M2 16h3m3 0h10"/></svg>
+        <span data-text="logLink">Журнал</span>
+      </a>
+      <a href="#results" id="pm-results" class="inline-flex items-center gap-2">
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 17V9m6 8V3m6 14V6"/></svg>
+        <span data-text="resultsTitle">Итоги смены</span>
+      </a>
+      <button type="button" id="pm-compare" hidden data-text="pmCompare">Сравнить ночи</button>
+      <button type="button" id="pm-next" class="primary-action cta">
+        <span></span>
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 12h18M13 4l8 8-8 8"/></svg>
+      </button>
+    </footer>
+  </section>
+
+
+  <section id="results" class="results relative mx-auto" aria-labelledby="result-title" tabindex="-1">
+    <header class="result-head rule relative">
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div class="result-art" aria-hidden="true">
+        <img width="2000" height="1300" alt="">
+        <i></i>
+      </div>
+      <div class="result-nav relative flex items-center justify-between">
+        <div class="result-ref micro flex items-center">
+          <a href="#journal" class="inline-flex items-center gap-2">
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M18 10H2m7-7-7 7 7 7"/></svg>
+            <span data-text="logLink">Журнал</span>
+          </a>
+          <span class="slash">/</span>
+          <span id="result-state" class="inline-flex items-center gap-2"></span>
+        </div>
+        <div class="langs flex items-center font-mono" role="group" aria-label="Язык итогов" data-label="resultsLanguage">
+          <button type="button" lang="ru" aria-label="Русский" data-lang="ru" aria-pressed="true">RU</button>
+          <span aria-hidden="true">/</span>
+          <button type="button" lang="en" aria-label="English" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+      </div>
+      <h2 class="relative font-bold tracking-tight" id="result-title" data-text="resultsTitle">Итоги смены</h2>
+    </header>
+
+    <div class="result-grid rule relative grid">
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <section class="result-rail flex flex-col" aria-labelledby="score-heading">
+        <div class="score-band">
+          <div class="flex items-center justify-between">
+            <h3 id="score-heading" class="micro" data-text="scoreHeading">Общий счёт</h3>
+            <button type="button" id="score-info" data-label="scoreHelp" aria-label="Как считаются баллы" aria-haspopup="dialog">
+              <svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.4" fill="none" aria-hidden="true"><path d="M2.5 2.5h15v15h-15zM7.8 8a2.2 2.2 0 1 1 4.4 0c0 1.9-2.2 1.6-2.2 3.5m0 1.5v1.5"/></svg>
+            </button>
+          </div>
+          <p class="score-display flex items-baseline">
+            <strong id="result-total"></strong>
+            <span class="font-mono">/ <span id="result-maximum"></span></span>
+          </p>
+          <div class="score-ruler" aria-hidden="true"><i></i></div>
+        </div>
+        <dl class="result-stats">
+          <div>
+            <dt data-text="resolvedCount">Закрыто</dt>
+            <dd><span id="result-count"></span><span id="result-base"></span></dd>
+          </div>
+          <div>
+            <dt data-text="hintsCount">Подсказки</dt>
+            <dd><span id="result-hints"></span><span id="result-hint-cost"></span></dd>
+          </div>
+          <div>
+            <dt data-text="missesCount">Ошибки</dt>
+            <dd><span id="result-misses"></span><span id="result-miss-cost"></span></dd>
+          </div>
+        </dl>
+        <div class="result-action">
+          <button type="button" id="result-continue" class="primary-action cta">
+            <span></span>
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 12h18M13 4l8 8-8 8"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <div class="result-list">
+        <section class="result-night" aria-labelledby="first-night">
+          <h3 class="result-caption flex items-center justify-between micro">
+            <span id="first-night" data-text="nightOne">Ночь 01</span>
+            <span class="subtotal"></span>
+          </h3>
+          <div class="results-table"></div>
+        </section>
+        <section class="result-night" aria-labelledby="second-night">
+          <h3 class="result-caption flex items-center justify-between micro">
+            <span id="second-night" data-text="nightTwo">Ночь 02</span>
+            <span class="subtotal"></span>
+          </h3>
+          <div class="results-table"></div>
+        </section>
+      </div>
+    </div>
+
+    <footer class="result-foot rule relative flex items-center justify-between">
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <a href="#top" class="result-home inline-flex items-center gap-2">
+        <span data-text="back">К началу</span>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 18V2M3 9l7-7 7 7"/></svg>
+      </a>
+      <div class="result-tools flex items-center">
+        <a id="result-file" class="inline-flex items-center gap-2" download>
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M2 12v5h16v-5"/></svg>
+          <span data-text="pmSave">Скачать .md</span>
+        </a>
+        <button id="result-copy" class="inline-flex items-center gap-2" type="button">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 6h11v11H6zM3 13H2V2h11v1"/></svg>
+          <span aria-live="polite" data-text="copyScore">Скопировать итог</span>
+        </button>
+      </div>
+    </footer>
+  </section>
+
+  <template id="result-template">
+    <button type="button" class="result-row">
+      <span class="result-ticket font-mono"></span>
+      <span class="result-text">
+        <strong></strong>
+        <span></span>
+      </span>
+      <span class="row-score font-mono"></span>
+      <svg aria-hidden="true" class="result-arrow" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M3 10h14m-6-6 6 6-6 6"/>
+      </svg>
+    </button>
+  </template>
+
+  <dialog class="guide console-dialog m-auto bg-ink text-paper" id="remedy" aria-labelledby="dialog-caption">
+    <form method="dialog" class="flex items-center justify-between gap-4">
+      <h2 id="dialog-caption" class="text-2xl font-bold tracking-tight"></h2>
+      <button type="submit" data-label="close" aria-label="Закрыть" autofocus>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg>
+      </button>
+    </form>
+    <div id="dialog-contents"></div>
   </dialog>
-  <div id="notice" role="status"></div>
-  <noscript>Enable JavaScript to play this offline simulation.</noscript>
+
+  <dialog id="guide" class="guide m-auto bg-ink text-paper" aria-labelledby="guide-title">
+    <form method="dialog" class="flex items-center justify-between gap-5">
+      <h2 id="guide-title" class="text-2xl font-bold tracking-tight" data-text="guide">Как играть</h2>
+      <button autofocus type="submit" data-label="close" aria-label="Закрыть">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path d="m5 5 14 14M5 19 19 5"/></svg>
+      </button>
+    </form>
+    <ol class="mt-6 space-y-4">
+      <li data-text="step1">Выбери инцидент и ночь в журнале. Кнопка запуска перенесёт тебя к терминалу на этой странице.</li>
+      <li data-text="step2">Проверь логи и состояние подов. Найди две улики с помощью кнопок или команд kubectl. Введи help, чтобы увидеть список команд.</li>
+      <li data-text="step3">Выбери решение и проверь результат. После восстановления откроется разбор. Подсказка стоит 15 баллов, неверный выбор — 20. Проверки бесплатны.</li>
+      <li data-text="step4">В итогах смены видны баллы за закрытые инциденты. Выбери строку, чтобы продолжить диагностику или перечитать разбор.</li>
+    </ol>
+  </dialog>
 </body>
 </html>

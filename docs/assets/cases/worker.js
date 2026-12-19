@@ -142,8 +142,8 @@ worker-76558cb7bd-zb2ld   1/1     Running   0          4m`,
 worker-7489dc54fd-7b6wq   1/1     Running   0          4m
 worker-7489dc54fd-mxt2v   1/1     Running   0          4m`,
         cause: {
-          en: "The index needs about 60 seconds to load, but liveness checks trigger a restart after 27. A startup probe delays liveness checks until the worker is up.",
-          ru: "Индекс загружается около минуты, а livenessProbe вызывает перезапуск через 27 секунд. Сначала startupProbe дождётся готовности воркера, затем начнутся проверки livenessProbe."
+          en: "The index needed about a minute to load. During startup, /live returned HTTP 503, so Kubernetes restarted the worker after just 27 seconds.",
+          ru: "На загрузку индекса нужна примерно минута. Пока шла загрузка, /live отвечал 503, и Kubernetes перезапускал воркер уже через 27 секунд."
         },
         prevent: {
           en: "Measure cold starts with a full index. Set the startup probe budget above the slowest observed run.",

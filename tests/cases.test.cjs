@@ -5,7 +5,7 @@ const test = require("node:test");
 const vm = require("node:vm");
 
 const languages = ["en", "ru"];
-const dir = path.join(__dirname, "../docs/cases");
+const dir = path.join(__dirname, "../docs/assets/cases");
 const files = fs.readdirSync(dir).filter(name => name.endsWith(".js")).sort();
 const pairs = [];
 const context = vm.createContext({registerPair: pair => pairs.push(pair)});

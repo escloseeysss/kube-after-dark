@@ -4,7 +4,7 @@ const {readFileSync, readdirSync} = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const docs = path.join(__dirname, "../docs");
+const docs = path.join(__dirname, "../docs/assets");
 const cases = {};
 const context = vm.createContext({registerPair(pair) { cases[pair.id] = pair; }});
 function load(file) {
@@ -73,4 +73,72 @@ test("completions return canonical menu order and never guess on enter", () => {
   assert.equal(complete(checkout, "get po -n jobs").length, 0);
   assert.equal(complete(checkout, "delete").length, 0);
   assert.equal(lookup(checkout, "kubectl logs deploy/g"), -1);
+});
+
+test("checkout accepts equivalent reads with flags before or after the target", () => {
+  for (const [command, slot] of [
+    ["kubectl -nshop describe service/checkout", 1],
+    ["k describe services checkout -n=shop", 1],
+    ["get po --show-labels", 2],
+    ["kubectl get --show-labels=true pods --namespace=shop", 2],
+    ["get po -Lapp", 2],
+    ["logs deploy/checkout", 3],
+    ["logs deployment/checkout", 3],
+    ["k logs --tail 4 deployments/checkout -n shop", 3],
+    ["logs deployment/checkout --tail=4", 3],
+    ["logs --tail=3 deploy/gateway", 4]
+  ]) assert.equal(lookup(checkout, command), slot, command);
+});
+
+test("worker and rollout keep their own flag values and namespaces", () => {
+  const name = worker.commands[1].cmd.split(" ").at(-1);
+  assert.equal(lookup(worker, "k get -lapp=worker po -njobs"), 0);
+  assert.equal(lookup(worker, "get --selector=app=rabbit pods"), 2);
+  assert.equal(lookup(worker, "logs -p pod/" + name), 3);
+  assert.equal(lookup(worker, "logs " + name + " --previous=true"), 3);
+  assert.equal(lookup(worker, "events --for=pods/" + name + " -n jobs"), 4);
+  assert.equal(lookup(rollout, "get --selector app=rates rs --namespace billing"), 1);
+  assert.equal(lookup(rollout, "get -oyaml deployment/rates -nbilling"), 4);
+  assert.equal(lookup(rollout, "get deploy rates --output yaml"), 4);
+  assert.equal(lookup(rollout, "get deployments --output=yaml rates"), 4);
+  assert.equal(lookup(rollout, "top no"), 5);
+});
+
+test("unknown targets, missing options and unsupported output formats never match", () => {
+  for (const raw of ["logs checkout", "logs pod/checkout", "logs deployment",
+    "logs deploy/checkout --tail", "logs deploy/checkout --tail=3", "logs -p deploy/checkout",
+    "get po --show-labels=false", "get po --show-labels -L app", "get po --selector app=checkout",
+    "get pods -o wide", "get pods -nshop -nshop", "get pods --namespace=", "get pods -njobs",
+    "get pods -A", "describe service/gateway", "get pods && echo ok", "kubectl get pods >out"]) {
+    assert.equal(lookup(checkout, raw), -1, raw);
+  }
+  assert.equal(lookup(worker, "get po --show-labels"), -1);
+  assert.equal(lookup(worker, "get po -l app=worker --namespace=shop"), -1);
+  assert.equal(lookup(rollout, "get deployment/rates -o json"), -1);
+  assert.equal(lookup(rollout, "events --types=Normal"), -1);
+  const duplicate = {commands: [{cmd: "get pods"}, {cmd: "get pod"}]};
+  assert.equal(lookup(duplicate, "get po"), -1);
+});
+
+test("tab expands partial aliases and flags into runnable canonical commands", () => {
+  for (const [pair, prefix, slots] of [
+    [checkout, "kube", [0, 1, 2, 3, 4, 5]],
+    [checkout, "k describe serv", [1]],
+    [checkout, "get po --show-l", [2]],
+    [checkout, "kubectl -n shop logs deployment/", [3, 4]],
+    [checkout, "logs deployment/ch", [3]],
+    [checkout, "logs deploy/gateway --ta", [4]],
+    [worker, "get pods --sel", [0, 2]],
+    [worker, "get po -l app=ra", [2]],
+    [worker, "logs -p pod/worker-", [3]],
+    [rollout, "get deployment/rates --out", [4]],
+    [rollout, "get rs -n shop", []],
+    [worker, "get po --show-l", []],
+    [checkout, "logs pod/checkout", []],
+    [checkout, "k\n", []]
+  ]) {
+    const matches = [...complete(pair, prefix)];
+    assert.deepEqual(matches, slots.map(i => "kubectl " + pair.commands[i].cmd), prefix);
+    assert.deepEqual(matches.map(raw => lookup(pair, raw)), slots, prefix);
+  }
 });

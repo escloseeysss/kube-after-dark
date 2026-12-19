@@ -1,0 +1,13 @@
+{
+  "name": "kube-after-dark",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "build": "tailwindcss -i src/input.css -o docs/assets/style.css --minify",
+    "watch": "tailwindcss -i src/input.css -o docs/assets/style.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5"
+  }
+}

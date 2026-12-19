@@ -1,6 +1,7 @@
 "use strict";
 
 const pairs = [];
+const scoring = {maximum: 100, hint: 15, mistake: 20};
 
 function registerPair(pair) {
   pairs.push(pair);
@@ -28,7 +29,7 @@ class Shift {
   }
 
   get score() {
-    return 100 - (this.hint ? 15 : 0) - 20 * this.misses.size;
+    return scoring.maximum - (this.hint ? scoring.hint : 0) - scoring.mistake * this.misses.size;
   }
 
   inspect(check) {
