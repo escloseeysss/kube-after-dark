@@ -37,6 +37,11 @@ worker-a   415m         11%      3684Mi          48%
 worker-b   568m         15%      3390Mi          44%
 worker-c   392m         10%      4032Mi          53%`;
 
+  const pods = `NAME                     READY   STATUS    RESTARTS   AGE
+rates-6866964589-d9t7x   1/1     Running   0          21d
+rates-6866964589-k2wcq   1/1     Running   0          21d
+rates-6866964589-pnq4b   1/1     Running   0          21d`;
+
   const healthy = `NAME               DESIRED   CURRENT   READY   AGE
 rates-6866964589   0         0         0       21d
 rates-758f89b698   3         3         3       16m`;
@@ -63,7 +68,8 @@ rates-758f89b698   3         3         3       16m`;
       {cmd: "events --types=Warning", label: {en: "Warnings", ru: "Предупреждения"}},
       {cmd: "describe rs rates-758f89b698", label: {en: "Container requests", ru: "Запросы контейнеров"}},
       {cmd: "get deploy rates -o yaml", label: {en: "Placement rules", ru: "Правила размещения"}},
-      {cmd: "top nodes", label: {en: "Node usage", ru: "Нагрузка на узлы"}}
+      {cmd: "top nodes", label: {en: "Node usage", ru: "Нагрузка на узлы"}},
+      {cmd: "get pods", quick: false, label: {en: "All pods", ru: "Все поды"}}
     ],
     fixes: [
       {
@@ -93,7 +99,8 @@ rates-758f89b698   1         0         0       13m`,
   used: requests.cpu=6, limited: requests.cpu=7`,
           requests,
           placement,
-          usage + "\nworker-d   249m         7%       2384Mi          31%"
+          usage + "\nworker-d   249m         7%       2384Mi          31%",
+          pods
         ],
         evidence: [2, 3],
         hint: {
@@ -137,7 +144,8 @@ rates-758f89b698   1         1         0       13m`,
   for incoming pod.`,
           requests,
           placement,
-          usage
+          usage,
+          pods + "\nrates-758f89b698-r7cmz   0/1     Pending   0          13m"
         ],
         evidence: [2, 4],
         hint: {

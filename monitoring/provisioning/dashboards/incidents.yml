@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: kube-after-dark
+    type: file
+    folder: Kube After Dark
+    folderUid: kube-after-dark
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /dashboards

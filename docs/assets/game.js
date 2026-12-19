@@ -14,6 +14,8 @@ class Shift {
     this.night = pair.nights[index];
     this.id = pair.id + "-" + (index + 1);
     this.phase = "inspect";
+    this.history = [];
+    this.commands = new Map();
     this.log = [{check: 0}];
     this.checked = new Set([0]);
     this.hint = false;
@@ -45,13 +47,13 @@ class Shift {
     return true;
   }
 
-  apply(index) {
+  apply(index, receipt = {applied: index}) {
     if (this.phase !== "inspect" || !this.ready || !this.pair.fixes[index]) return;
     if (index !== this.night.fix) {
       this.misses.add(index);
       return;
     }
     this.phase = "verify";
-    this.log.push({applied: index});
+    this.log.push(receipt);
   }
 }

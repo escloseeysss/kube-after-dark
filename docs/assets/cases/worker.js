@@ -1,12 +1,13 @@
 {
-  const pods = `NAME                     READY   STATUS             RESTARTS      AGE
+  const pods = `NAME                      READY   STATUS             RESTARTS      AGE
 worker-5cc8d48976-8vwxl   0/1     CrashLoopBackOff   5 (51s ago)   6m
 worker-5cc8d48976-p4lxn   0/1     CrashLoopBackOff   5 (49s ago)   6m`;
 
-  const queue = `NAME       READY   STATUS    RESTARTS   AGE
-rabbit-0   1/1     Running   0          14d
-rabbit-1   1/1     Running   0          14d
-rabbit-2   1/1     Running   0          14d`;
+  const brokers = ["rabbit-0", "rabbit-1", "rabbit-2"];
+  const queue = ["NAME       READY   STATUS    RESTARTS   AGE",
+    ...brokers.map(name => name + "   1/1     Running   0          14d")].join("\n");
+  const allPods = [pods,
+    ...brokers.map(name => name.padEnd(26) + "1/1     Running            0             14d")].join("\n");
 
   registerPair({
     id: "worker",
@@ -29,7 +30,8 @@ rabbit-2   1/1     Running   0          14d`;
       {cmd: "describe pod worker-5cc8d48976-8vwxl", label: {en: "Pod details", ru: "Описание пода"}},
       {cmd: "get pods -l app=rabbit", label: {en: "Queue brokers", ru: "Брокеры очереди"}},
       {cmd: "logs worker-5cc8d48976-8vwxl --previous", label: {en: "Previous logs", ru: "Логи прошлого запуска"}},
-      {cmd: "events --for pod/worker-5cc8d48976-8vwxl", label: {en: "Pod events", ru: "События пода"}}
+      {cmd: "events --for pod/worker-5cc8d48976-8vwxl", label: {en: "Pod events", ru: "События пода"}},
+      {cmd: "get pods", quick: false, label: {en: "All pods", ru: "Все поды"}}
     ],
     fixes: [
       {en: "Scale the worker deployment from two replicas to six.", ru: "Увеличить число реплик воркера с двух до шести."},
@@ -60,7 +62,8 @@ rabbit-2   1/1     Running   0          14d`;
 78s         Normal    Created   Pod/worker-5cc8d48976-8vwxl  Created
 78s         Normal    Started   Pod/worker-5cc8d48976-8vwxl  Started
 10s         Warning   BackOff   Pod/worker-5cc8d48976-8vwxl  Back-off
-            restarting failed container worker`
+            restarting failed container worker`,
+          allPods
         ],
         evidence: [1, 3],
         hint: {
@@ -118,7 +121,8 @@ worker-76558cb7bd-zb2ld   1/1     Running   0          4m`,
 51s         Normal    Killing     Pod/worker-5cc8d48976-8vwxl
             Container worker failed liveness probe, will be restarted
 10s         Warning   BackOff     Pod/worker-5cc8d48976-8vwxl
-            Back-off restarting failed container worker`
+            Back-off restarting failed container worker`,
+          allPods
         ],
         evidence: [3, 4],
         hint: {

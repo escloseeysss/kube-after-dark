@@ -1,11 +1,11 @@
 "use strict";
 
-// Each night owns its scrollback, history and score. Only the selected case goes into browser history.
-const sessions = new Map();
 const desk = $("#terminal");
 const panel = $(".console");
 const logView = $("#console-log");
 const input = $("#command");
+const completions = $("#completions");
+const commandOptions = $("#command-options");
 const dialog = $("#remedy");
 const narrow = () => matchMedia("(max-width: 53rem)").matches;
 const node = (tag, className, content = "") => {
@@ -24,9 +24,7 @@ function currentShift() {
   const key = id + "-" + night;
   if (!sessions.has(key)) {
     const pair = pairs.find(p => p.id === id);
-    const shift = new Shift(pair, night - 1);
-    shift.history = [];
-    shift.commands = new Map();
+    const shift = senior ? new SeniorShift(pair, night - 1) : new Shift(pair, night - 1);
     sessions.set(key, shift);
   }
   return sessions.get(key);
@@ -43,7 +41,7 @@ function promptLine(command) {
 
 function printOutput(parent, value) {
   const result = node("pre", "result");
-  if (/^(NAME |LAST SEEN )/.test(value)) result.classList.add("columns");
+  if (/^(NAME |LAST SEEN |REVISION |ID )/.test(value)) result.classList.add("columns");
   const tokens = value.split(/\b(Running|Ready|201|CrashLoopBackOff|503|Warning|OOMKilled|BackOff|FailedCreate|FailedScheduling|ProgressDeadlineExceeded)\b/g);
   tokens.forEach((part, i) => {
     const css = ["Running", "Ready", "201"].includes(part) ? "healthy" : "warning";
@@ -90,6 +88,7 @@ document.fonts?.ready.then(() => {
 });
 
 function makeRecord(entry) {
+  if (senior) return seniorRecord(entry);
   const el = node("div", "record");
   const {pair, night: problem} = run;
   if ("applied" in entry) {
@@ -107,20 +106,21 @@ function makeRecord(entry) {
     return el;
   }
   const {check, recovered} = entry;
-  const cmd = "kubectl " + pair.commands[check].cmd;
-  const prompt = promptLine(entry.command || cmd);
+  const cmd = entry.command || "kubectl " + pair.commands[check].cmd;
+  const prompt = promptLine(cmd);
   if (recovered || problem.evidence.includes(check)) {
     prompt.append(node("span", "found micro", recovered ? text("Проверено", "Verified") : text("Улика", "Evidence")));
   }
   el.append(prompt);
-  printOutput(el, recovered ? problem.recovered : problem.outputs[check]);
+  printOutput(el, recovered ? problem.recovered : diagnosticOutput(problem, check, cmd));
   return el;
 }
 
 function drawLog(append = false) {
   if (append && !logView.querySelector(".empty-log")) logView.append(makeRecord(run.log.at(-1)));
   else logView.replaceChildren(...run.log.map(makeRecord));
-  if (!run.log.length) logView.append(node("p", "empty-log", text("Вывод очищен. Найденные улики сохранены.", "Output cleared. Evidence retained.")));
+  if (!run.log.length) logView.append(senior ? seniorWelcome() :
+    node("p", "empty-log", text("Вывод очищен. Найденные улики сохранены.", "Output cleared. Evidence retained.")));
   fitColumns(logView);
   logView.scrollTop = logView.lastElementChild.offsetTop;
 }
@@ -141,7 +141,8 @@ function commandList() {
 function renderChecks() {
   const checks = $("#quick-checks");
   checks.replaceChildren();
-  run.pair.commands.forEach(({cmd, label}, i) => {
+  run.pair.commands.forEach(({cmd, label, quick}, i) => {
+    if (quick === false) return;
     const button = node("button", "check-action");
     button.type = "button";
     button.dataset.check = i;
@@ -161,7 +162,8 @@ function renderChecks() {
 
 function renderTip() {
   const tip = $("#console-tip");
-  if (run.phase === "done") tip.textContent = text("Проверка пройдена. Инцидент закрыт.", "Recovery verified. Incident closed.");
+  if (senior) tip.textContent = seniorTip();
+  else if (run.phase === "done") tip.textContent = text("Проверка пройдена. Инцидент закрыт.", "Recovery verified. Incident closed.");
   else if (run.phase === "verify") tip.textContent = text("Осталось подтвердить восстановление.", "Verify recovery to close this incident.");
   else if (run.ready && panel.classList.contains("wide")) tip.textContent = text("Обе улики найдены. Сверни терминал, чтобы выбрать решение.", "Both clues found. Collapse the terminal to choose a fix.");
   else if (run.ready) tip.textContent = text("Обе улики найдены. Выбери решение.", "Both clues found. Choose a fix.");
@@ -171,21 +173,22 @@ function renderTip() {
 
 function renderStage() {
   renderTip();
+  updateActions();
   const {phase, clues, score, ready, hint, night: problem, pair} = run;
   const inspecting = phase === "inspect";
   const done = phase === "done";
   desk.dataset.phase = phase;
   $("#phase-title").textContent = inspecting ? text("Диагностика", "Investigate")
     : done ? text("Сервис восстановлен", "Service restored") : text("Проверка", "Verification");
-  $("#get-hint").hidden = !inspecting;
+  $("#get-hint").hidden = senior || !inspecting;
   $("#hint-cost").hidden = hint;
-  $("#quick-checks").hidden = !inspecting;
-  $("#choose-fix").hidden = !inspecting;
+  $("#quick-checks").hidden = senior || !inspecting;
+  $("#choose-fix").hidden = senior || !inspecting;
   $("#choose-fix").classList.toggle("ready", ready);
-  $("#verify-command").hidden = phase !== "verify";
+  $("#verify-command").hidden = senior || phase !== "verify";
   $("#open-postmortem").hidden = !done;
-  $("#progress-note").hidden = inspecting;
-  $("#verify-preview").hidden = phase !== "verify";
+  $("#progress-note").hidden = senior || inspecting;
+  $("#verify-preview").hidden = senior || phase !== "verify";
   $("#command-form").hidden = done;
   all("#console-log [data-run]").forEach(button => button.disabled = done);
   $("#commands").hidden = done;
@@ -197,7 +200,11 @@ function renderStage() {
   $("#dispatch-brief").textContent = done
     ? text("Повторная проверка подтвердила восстановление сервиса.", "The follow-up check confirmed that the service is back online.")
     : incidents[selected][language];
-  if (inspecting) {
+  if (senior) {
+    $("#quick-checks").replaceChildren();
+    input.placeholder = text("Введи команду", "Enter a command");
+    renderSeniorStation();
+  } else if (inspecting) {
     renderChecks();
     input.placeholder = text("Введи команду kubectl", "Enter a kubectl command");
   } else if (!done) {
@@ -209,52 +216,18 @@ function renderStage() {
     $("#phase-message").textContent = problem.cause[language];
   }
   renderPostmortem();
-  renderResults();
+  if (daily) renderDaily();
+  else renderResults();
+  renderMonitoring();
 }
-
-function saveSelection() {
-  history.replaceState({incident: incidents[selected].id, night, language}, "");
-}
-
-// Existing README and shared challenge URLs use service-night fragments.
-function linkedDrill() {
-  return resultSlots.find(slot => slot.id === location.hash.slice(1));
-}
-
-function openLinkedDrill() {
-  history.replaceState(history.state, "", "#terminal");
-  desk.scrollIntoView({block: "start", behavior: "instant"});
-  focusPrompt();
-}
-
-window.addEventListener("hashchange", () => {
-  const linked = linkedDrill();
-  if (linked) {
-    night = linked.number;
-    updateLog();
-    select(linked.index);
-    openLinkedDrill();
-    return;
-  }
-  saveSelection();
-  if (location.hash === "#terminal") focusPrompt();
-  if (summaryPreview && !["#results", "#postmortem"].includes(location.hash)) leavePreview();
-  if (run.phase !== "done" && (exampleId || summaryPreview)) renderPostmortem();
-  if (location.hash === "#results") {
-    results.focus({preventScroll: true});
-    results.scrollIntoView({block: "start"});
-  }
-  if (location.hash === "#postmortem" && !pm.hidden) pm.focus({preventScroll: true});
-});
 
 function renderTerminal() {
-  saveSelection();
   const previous = run;
   run = currentShift();
+  hideCompletions();
   if (previous !== run) {
     input.value = draft = "";
     cursor = run.history.length;
-    completion = null;
   }
   const scene = incidents[selected];
   $("#incident-name").textContent = scene.title[language];
@@ -262,7 +235,7 @@ function renderTerminal() {
   $("#dispatch-night").textContent = text("Ночь ", "Night ") + pad(night);
   $("#dispatch-time").dateTime = scene.time;
   $("#dispatch-time").textContent = scene.time + " UTC";
-  if (previous?.pair !== run.pair) $("#dispatch-art").src = all(".terrain img")[selected].src;
+  if (previous?.pair !== run.pair) $("#dispatch-art").src = terrainImages[selected].dataset.src;
   $(".dispatch-map").style.setProperty("--mount-x", scene.peak[0] / 10 + "%");
   $(".dispatch-map").style.setProperty("--mount-y", scene.peak[1] / 6.5 + "%");
   $("#active-ns").textContent = scene.ns;
@@ -276,7 +249,13 @@ function focusPrompt() {
   if (!narrow() && run.phase !== "done") input.focus({preventScroll: true});
 }
 
+function recordProgress() {
+  saveProgress(run);
+  if (view !== "terminal") navigate("terminal", selectedSlot(), {scroll: false});
+}
+
 function diagnose(i, typed = "") {
+  const firstCheck = !run.checked.has(i);
   if (!run.inspect(i)) {
     $("#console-tip").textContent = text("Выполни указанную команду проверки.", "Use the requested verification command.");
     return;
@@ -284,13 +263,19 @@ function diagnose(i, typed = "") {
   const command = typed || "kubectl " + run.pair.commands[i].cmd;
   run.log.at(-1).command = command;
   if (run.phase !== "done" && !run.commands.has(i)) run.commands.set(i, command);
+  afterCommand(command, firstCheck ? i : null);
+}
+
+function afterCommand(command, firstCheck = null) {
   remember(command);
   renderStage();
   drawLog(true);
+  recordProgress();
+  if (firstCheck !== null) $('#quick-checks [data-check="' + firstCheck + '"]')?.classList.add("just-checked");
   if (run.phase === "done") {
-    saveBestScore(run);
+    if (!daily) saveBestScore(run);
     if (panel.classList.contains("wide")) expandConsole(false);
-    location.hash = "postmortem";
+    navigate("postmortem");
     return;
   }
   if (narrow()) panel.scrollIntoView({block: "nearest"});
@@ -301,7 +286,7 @@ function remember(command) {
   if (run.history.at(-1) !== command) run.history.push(command);
   cursor = run.history.length;
   input.value = draft = "";
-  completion = null;
+  hideCompletions();
 }
 
 function clearOutput() {
@@ -309,23 +294,36 @@ function clearOutput() {
   run.log.length = 0;
   renderTip();
   drawLog();
+  recordProgress();
   focusPrompt();
 }
 
 $("#command-form").addEventListener("submit", event => {
   event.preventDefault();
+  if (daily && refreshDaily()) return;
+  hideCompletions();
   if (run.phase === "done") return;
   const raw = input.value.trim();
   if (!raw) return focusPrompt();
   if (raw === "clear") {
     remember(raw);
     clearOutput();
-  } else if (raw === "help" || raw === "history") {
-    const lines = run.history.map((cmd, i) => pad(i + 1) + "  " + cmd).join("\n");
-    run.log.push({tool: raw, lines: lines || "—"});
+  } else if (raw === "help" || raw === "history" || (senior && seniorHelp.test(raw))) {
+    const lines = raw === "history" && run.history.map((cmd, i) => pad(i + 1) + "  " + cmd).join("\n");
+    run.log.push(raw === "history" ? {tool: raw, lines: lines || "—"} : {tool: raw});
     remember(raw);
     renderTip();
     drawLog(true);
+    recordProgress();
+  } else if (senior) {
+    if (run.execute(raw)) {
+      if (daily) run.dailyCount = (run.dailyCount || 0) + 1;
+      return afterCommand(raw);
+    }
+    $("#console-tip").textContent = raw.startsWith("helm ")
+      ? text("Проверь релиз, ключ и значение в help helm.", "Check the release, key and value in help helm.")
+      : text("Запрос вне симуляции. Синтаксис и ресурсы — в справке CLI.", "Unsupported query. See the CLI reference for syntax and resources.");
+    input.select();
   } else {
     const index = lookupCommand(run.pair, raw);
     if (index === -1) {
@@ -337,23 +335,103 @@ $("#command-form").addEventListener("submit", event => {
   }
 });
 
-input.addEventListener("input", () => {
+function hideCompletions() {
   completion = null;
+  completions.hidden = true;
+  input.setAttribute("aria-expanded", "false");
+  input.removeAttribute("aria-activedescendant");
+}
+
+function showCompletions() {
+  const raw = input.value.trim();
+  if (senior || !raw || run.phase === "done") return hideCompletions();
+  const items = completeCommand(run.pair, raw).filter(cmd =>
+    run.phase !== "verify" || lookupCommand(run.pair, cmd) === run.night.verify);
+  if (!items.length || (items.length === 1 && raw === items[0])) return hideCompletions();
+  completion = {items, index: -1};
+  const label = text("Команды", "Commands");
+  $("#completion-count").textContent = label + " / " + pad(items.length);
+  $("#completion-keys").textContent = matchMedia("(pointer: coarse)").matches
+    ? text("Коснись для вставки", "Tap to insert") : text("Tab вставить · Esc скрыть", "Tab insert · Esc hide");
+  commandOptions.setAttribute("aria-label", label);
+  commandOptions.replaceChildren(...items.map((cmd, i) => {
+    const option = node("div", "candidate");
+    option.id = "candidate-" + i;
+    option.setAttribute("role", "option");
+    option.setAttribute("aria-selected", "false");
+    const check = run.pair.commands[lookupCommand(run.pair, cmd)];
+    option.append(node("code", "font-mono", cmd), node("span", "", check.label[language]));
+    return option;
+  }));
+  input.removeAttribute("aria-activedescendant");
+  input.setAttribute("aria-expanded", "true");
+  completions.hidden = false;
+  commandOptions.scrollTop = 0;
+}
+
+function markCompletion(index) {
+  const options = commandOptions.children;
+  options[completion.index]?.setAttribute("aria-selected", "false");
+  completion.index = (index + options.length) % options.length;
+  const active = options[completion.index];
+  active.setAttribute("aria-selected", "true");
+  input.setAttribute("aria-activedescendant", active.id);
+  const top = active.offsetTop;
+  if (top < commandOptions.scrollTop) commandOptions.scrollTop = top;
+  else if (top + active.offsetHeight > commandOptions.scrollTop + commandOptions.clientHeight) {
+    commandOptions.scrollTop = top + active.offsetHeight - commandOptions.clientHeight;
+  }
+}
+
+function insertCompletion(index, cycle = false) {
+  input.value = completion.items[index];
+  input.focus({preventScroll: true});
+  input.setSelectionRange(input.value.length, input.value.length);
+  if (!cycle || completion.items.length === 1) hideCompletions();
+  else markCompletion(index);
+}
+
+commandOptions.addEventListener("mousedown", event => event.preventDefault());
+commandOptions.addEventListener("click", event => {
+  const option = event.target.closest(".candidate");
+  if (completion && option) insertCompletion([...commandOptions.children].indexOf(option));
+});
+input.addEventListener("blur", hideCompletions);
+input.addEventListener("focus", () => { if (!completion) showCompletions(); });
+input.addEventListener("input", event => {
   cursor = run.history.length;
+  if (event.isComposing) hideCompletions();
+  else showCompletions();
 });
 input.addEventListener("keydown", event => {
   if (event.isComposing) return;
-  if (event.key === "Tab" && !event.shiftKey && input.value.trim()) {
-    completion ??= {items: completeCommand(run.pair, input.value), index: 0};
-    const {items} = completion;
-    if (!items.length || (items.length === 1 && items[0] === input.value)) return;
-    event.preventDefault();
-    input.value = items[completion.index++ % items.length];
-    return;
+  if (completion) {
+    const {items, index} = completion;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      return hideCompletions();
+    }
+    if (event.key === "Tab" && !event.shiftKey) {
+      event.preventDefault();
+      const current = Math.max(index, 0);
+      return insertCompletion(input.value === items[current] ? (current + 1) % items.length : current, true);
+    }
+    if (event.key === "ArrowDown" || (event.key === "ArrowUp" && index >= 0)) {
+      event.preventDefault();
+      return markCompletion(index + (event.key === "ArrowDown" ? 1 : -1));
+    }
+    if (event.key === "Enter") {
+      const fill = index < 0 ? lookupCommand(run.pair, input.value) < 0 : items[index] !== input.value;
+      if (fill) {
+        event.preventDefault();
+        return insertCompletion(Math.max(index, 0));
+      }
+    }
   }
-  completion = null;
   if (event.key === "ArrowUp" || event.key === "ArrowDown") {
     event.preventDefault();
+    hideCompletions();
     if (cursor === run.history.length) draft = input.value;
     cursor = Math.min(run.history.length, Math.max(0, cursor + (event.key === "ArrowUp" ? -1 : 1)));
     input.value = run.history[cursor] ?? draft;
@@ -361,6 +439,7 @@ input.addEventListener("keydown", event => {
   }
   if (event.ctrlKey && event.key.toLowerCase() === "l") {
     event.preventDefault();
+    hideCompletions();
     clearOutput();
   }
 });
@@ -404,7 +483,7 @@ function expandConsole(expanded) {
   panel.classList.toggle("wide", expanded);
   labelExpansion(expanded);
   renderTip();
-  for (const el of all("#top, #journal, #postmortem, #results, .inspector, .dispatch, .desk-foot")) el.inert = expanded;
+  for (const el of all("#top, #journal, #postmortem, #results, #daily, .inspector, .dispatch, .desk-foot")) el.inert = expanded;
   logView.scrollTop = logView.scrollHeight;
   if (expanded && run.phase !== "done") focusPrompt();
   else $("#expand").focus({preventScroll:true});
@@ -412,25 +491,27 @@ function expandConsole(expanded) {
 
 $("#expand").onclick = () => expandConsole(!panel.classList.contains("wide"));
 $("#erase").onclick = clearOutput;
-$("#choose-fix").onclick = fixes;
-$("#commands").onclick = () => pop(text("Команды", "Commands"), commandList(),
+$("#choose-fix").onclick = () => { if (!senior) fixes(); };
+$("#commands").onclick = () => senior ? openReference() : pop(text("Команды", "Commands"), commandList(),
   node("p", "", text("Tab дополняет ввод. Стрелки ↑ и ↓ листают историю. Команда clear очищает экран.", "Tab completes input. Use ↑ and ↓ for history. Type clear to clear the screen.")));
 $("#get-hint").onclick = () => {
+  if (senior) return;
   run.hint = true;
+  recordProgress();
+  updateActions();
   renderResults();
   $("#hint-cost").hidden = true;
   $("#points").textContent = run.score + text(" баллов", " pts");
   pop(text("Подсказка", "Hint"), node("p", "", run.night.hint[language]));
 };
-$("#verify-command").onclick = () => diagnose(run.night.verify);
+$("#verify-command").onclick = () => { if (!senior) diagnose(run.night.verify); };
 $("#restart").onclick = () => {
+  if (daily) return;
   const reset = node("button", "restart-confirm", text("Начать заново", "Restart"));
   reset.onclick = () => {
-    sessions.delete(run.id);
-    if (location.hash === "#postmortem") location.hash = "terminal";
+    resetProgress(run.id);
     dialog.close();
-    renderTerminal();
-    focusPrompt();
+    navigate("terminal", selectedSlot(), {replace: true});
   };
   pop(text("Начать заново?", "Restart this night?"),
     node("p", "", text("История команд, улики и счёт сбросятся только для этой ночи.", "Only this night's history, clues and score will reset.")), reset);
@@ -439,8 +520,10 @@ document.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button || button.disabled) return;
   const {fix, check, run: shortcut} = button.dataset;
+  if (senior) return;
   if (fix !== undefined) {
     run.apply(Number(fix));
+    recordProgress();
     renderStage();
     if (run.phase === "verify") {
       dialog.close();
@@ -453,34 +536,22 @@ document.addEventListener("click", event => {
   } else if (check !== undefined || shortcut !== undefined) {
     if (dialog.open) dialog.close();
     diagnose(Number(check ?? shortcut));
+    if (check !== undefined && narrow()) {
+      $("#quick-checks [data-check='" + check + "']")?.focus({preventScroll: true});
+    }
   }
 });
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && !dialog.open && panel.classList.contains("wide")) expandConsole(false);
-  if (location.hash !== "#terminal" || run.phase !== "inspect" || document.querySelector("dialog[open]")) return;
+  if (senior || view !== "terminal" || run.phase !== "inspect" || document.querySelector("dialog[open]")) return;
   if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.target === input) return;
   if (/^[1-6]$/.test(event.key)) {
     const check = run.pair.commands[Number(event.key) - 1];
-    if (check) {
+    if (check && check.quick !== false) {
       diagnose(Number(event.key) - 1);
       input.blur();
     }
   }
 });
 
-const saved = history.state;
-const previous = incidents.findIndex(scene => scene.id === saved?.incident);
-const linked = linkedDrill();
-if (linked) {
-  selected = linked.index;
-  night = linked.number;
-} else if (exampleId && location.hash === "#postmortem") {
-  selected = incidents.findIndex(scene => exampleId === scene.id + "-1" || exampleId === scene.id + "-2");
-  night = Number(exampleId.at(-1));
-} else if (previous >= 0) {
-  selected = previous;
-  night = saved.night === 2 ? 2 : 1;
-}
-translate((saved?.language ?? new URLSearchParams(location.search).get("lang")) === "ru" ? "ru" : "en");
-
-if (linked || (location.hash === "#postmortem" && pm.hidden)) openLinkedDrill();
+readRoute();

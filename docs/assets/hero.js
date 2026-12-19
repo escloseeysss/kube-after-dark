@@ -38,6 +38,14 @@ const incidents = [
 ];
 
 const english = {
+  dailySave: "Storage unavailable. Your streak stays in this tab.", dailySeries: "Streak",
+  nextDaily: "Next challenge", dayStreak: "Day streak", dailyCommands: "Commands", dailyRules: "Rules",
+  dailyTrace: "Investigation steps", dayRestored: "Service restored", dailyCard: "Daily card",
+  bestDays: "Longest streak", totalDays: "Days solved",
+  monitoring: "Monitoring", period: "Chart interval", entirePeriod: "All", metricCatalog: "Service metrics",
+  labels: "Labels", querySyntax: "PromQL syntax",
+  mode: "Shift mode", practice: "Practice",
+  shiftProgress: "Shift",
   resultsTitle: "Shift summary", resultsLanguage: "Summary language", scoreHeading: "Total score",
   scoreHelp: "How scoring works", resolvedCount: "Resolved", hintsCount: "Hints", missesCount: "Wrong fixes",
   copyScore: "Copy result", step4: "Your shift summary includes points from resolved incidents. Pick a row to resume or review a postmortem.",
@@ -59,7 +67,7 @@ const english = {
   signal: "Incident signal", alert: "Alert", incident: "Incident", chooser: "Choose an incident",
   previous: "Previous incident", next: "Next incident",
   step1: "Pick an incident and a night in the log. Start the shift to open the terminal on this page.",
-  step2: "Inspect logs and pods. Use buttons or kubectl to find two clues. Type help for commands.",
+  step2: "Find two clues with the checks or with kubectl. Type help to list commands, Tab to complete and Enter to run.",
   step3: "Choose a fix and verify recovery to open the postmortem. A hint costs 15 points and each wrong fix costs 20. Checks are free."
 };
 
@@ -67,6 +75,7 @@ let selected = 0;
 let language = "ru";
 let night = 1;
 const terrain = $("#terrain");
+const terrainImages = terrain.querySelectorAll("img");
 const links = all("[data-case]");
 const labels = all("[data-label], [data-text]");
 const russian = new Map(Array.from(labels, el => [el, el.getAttribute("aria-label") || el.textContent]));
@@ -81,9 +90,102 @@ function ticketFor(index, number) {
 }
 
 function drillURL(scene, number = night) {
-  const query = language === "ru" ? "?lang=ru" : "";
-  return `https://escloseeysss.github.io/kube-after-dark/${query}#${scene.id}-${number}`;
+  const url = new URL("https://escloseeysss.github.io/kube-after-dark/");
+  if (language === "ru") url.searchParams.set("lang", "ru");
+  if (daily) {
+    url.searchParams.set("mode", "daily");
+    return url.href;
+  }
+  if (senior) url.searchParams.set("mode", "senior");
+  url.hash = scene.id + "-" + number;
+  return url.href;
 }
+
+function showTerrain(index) {
+  const target = terrainImages[index];
+  if (!target.hasAttribute("src")) target.src = target.dataset.src;
+  const reveal = () => {
+    if (selected !== index) return;
+    terrainImages.forEach(img => img.classList.toggle("active", img === target));
+  };
+  if (target.complete || !terrain.querySelector(".active")) reveal();
+  else target.onload = reveal;
+}
+
+const replay = $("#play-signal");
+const seek = $("#signal-seek");
+const sampleBars = $(".sample-bars");
+let playback;
+
+function pauseSignal() {
+  clearInterval(playback);
+  playback = null;
+  replay.classList.remove("playing");
+  replay.title = text("Воспроизвести замеры", "Play signal history");
+  replay.setAttribute("aria-label", replay.title);
+}
+
+function setSignal(index) {
+  const scene = incidents[selected];
+  const last = index === scene.samples.length - 1;
+  const sample = text("Замер ", "Sample ") + pad(index + 1) + "/" + scene.samples.length;
+  const value = sampleReading(scene, index);
+  seek.value = index + 1;
+  seek.setAttribute("aria-valuetext", sample + " · " + value);
+  $("#signal-state").textContent = last ? text("Алерт", "Alert") : sample;
+  $("#value").textContent = value;
+  $("#description").textContent = scene.metric + " · " + value;
+  Array.from(sampleBars.children).forEach((bar, i) => {
+    bar.classList.toggle("current", i === index);
+    bar.classList.toggle("future", i > index);
+  });
+  const item = entries[selected];
+  const slider = item.querySelector("input[type=range]");
+  if (slider.valueAsNumber !== index + 1) {
+    slider.value = index + 1;
+    showSample(item, scene, index);
+  }
+  if (last) pauseSignal();
+}
+
+function prepareSignal(scene) {
+  pauseSignal();
+  if (sampleBars.dataset.scene !== scene.id) {
+    if (sampleBars.dataset.scene && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      for (const el of [$("#summary"), $("#service"), $("#clock"), $(".reading")]) {
+        el.animate?.([{opacity: .18, translate: "0 5px"}, {opacity: 1, translate: "0 0"}],
+          {duration: 270, easing: "ease-out"});
+      }
+    }
+    sampleBars.dataset.scene = scene.id;
+    seek.max = scene.samples.length;
+    const peak = Math.max(...scene.samples);
+    sampleBars.replaceChildren(...scene.samples.map(value => {
+      const bar = document.createElement("i");
+      bar.style.height = 3 + Math.round(value / peak * 17) + "px";
+      return bar;
+    }));
+  }
+  seek.setAttribute("aria-label", scene.measure[language] + text(" до алерта", " before the alert"));
+  setSignal(entries[selected].querySelector("input[type=range]").valueAsNumber - 1);
+}
+
+replay.onclick = () => {
+  if (playback) return pauseSignal();
+  if (seek.value === seek.max) setSignal(0);
+  replay.classList.add("playing");
+  replay.title = text("Пауза", "Pause signal history");
+  replay.setAttribute("aria-label", replay.title);
+  playback = setInterval(() => setSignal(seek.valueAsNumber), 190);
+};
+seek.oninput = () => {
+  pauseSignal();
+  setSignal(seek.valueAsNumber - 1);
+};
+seek.onkeydown = event => {
+  if (event.key === "Escape") setSignal(Number(seek.max) - 1);
+};
+document.addEventListener("visibilitychange", () => { if (document.hidden) pauseSignal(); });
 
 function select(index) {
   selected = (index + incidents.length) % incidents.length;
@@ -94,7 +196,7 @@ function select(index) {
   $(".marker").classList.toggle("left", x > 600);
   coordinates(x, y);
   links.forEach((button, i) => button.setAttribute("aria-pressed", String(i === selected)));
-  all(".terrain img").forEach((img, i) => img.classList.toggle("active", i === selected));
+  showTerrain(selected);
   $("#number").textContent = String(selected + 1).padStart(2, "0");
   $("#summary").textContent = scene[language];
   $("#service").textContent = scene.service;
@@ -102,11 +204,7 @@ function select(index) {
   $("#clock").textContent = scene.time + " UTC";
   $("#namespace").textContent = scene.ns;
   $("#metric").textContent = scene.metric;
-  $("#value").textContent = scene.value;
-  $("#description").textContent = scene.metric + " · " + scene.value;
-  const start = $("#start span");
-  if (night === 2) start.textContent = language === "ru" ? "Начать ночь 02" : "Start night 02";
-  else start.textContent = language === "ru" ? russian.get(start) : english.start;
+  prepareSignal(scene);
   openEntry(selected);
   renderTerminal();
 }
@@ -121,17 +219,19 @@ function translate(lang) {
     else el.textContent = text;
   });
   all("[data-lang]").forEach(el => el.setAttribute("aria-pressed", String(el.dataset.lang === lang)));
+  renderMode();
+  renderDailyMode();
   updateLog();
   select(selected);
 }
 
-all("[data-step]").forEach(el => el.addEventListener("click", () => select(selected + Number(el.dataset.step))));
-all("[data-lang]").forEach(el => el.addEventListener("click", () => translate(el.dataset.lang)));
-links.forEach(el => el.addEventListener("click", () => select(Number(el.dataset.case))));
+all("[data-step]").forEach(el => el.addEventListener("click", () => pickIncident(selected + Number(el.dataset.step))));
+all("[data-lang]").forEach(el => el.addEventListener("click", () => switchLanguage(el.dataset.lang)));
+links.forEach(el => el.addEventListener("click", () => pickIncident(Number(el.dataset.case))));
 $(".switcher").addEventListener("keydown", event => {
   if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
   event.preventDefault();
-  select(selected + (event.key === "ArrowLeft" ? -1 : 1));
+  pickIncident(selected + (event.key === "ArrowLeft" ? -1 : 1));
   links[selected].focus();
 });
 
@@ -149,4 +249,18 @@ terrain.addEventListener("pointermove", event => {
 terrain.addEventListener("pointerleave", () => {
   terrain.classList.remove("tracking");
   coordinates(...incidents[selected].peak);
+});
+
+let swipe;
+terrain.addEventListener("pointerdown", event => {
+  if (event.pointerType !== "touch" || !event.isPrimary) return;
+  swipe = {x: event.clientX, y: event.clientY};
+});
+terrain.addEventListener("pointercancel", () => { swipe = null; });
+terrain.addEventListener("pointerup", event => {
+  if (!swipe || !event.isPrimary) return;
+  const dx = event.clientX - swipe.x;
+  const dy = event.clientY - swipe.y;
+  swipe = null;
+  if (Math.abs(dx) > Math.max(48, Math.abs(dy) * 1.6)) pickIncident(selected - Math.sign(dx));
 });

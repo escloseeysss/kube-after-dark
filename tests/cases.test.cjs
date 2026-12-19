@@ -59,7 +59,9 @@ for (const pair of pairs) {
     assert.equal(metric.samples.length, 24);
     for (const n of metric.samples) assert.ok(Number.isFinite(n) && n >= 0);
 
-    assert.ok(commands.length === 5 || commands.length === 6);
+    const quick = commands.filter(command => command.quick !== false);
+    assert.ok(quick.length === 5 || quick.length === 6);
+    assert.deepEqual(commands.slice(0, quick.length), quick, "Quick checks must keep their keyboard numbers");
     assert.equal(new Set(commands.map(c => c.cmd)).size, commands.length, "Duplicate command");
     for (const {cmd, label} of commands) {
       text(cmd, "cmd", 64);
@@ -95,6 +97,7 @@ for (const pair of pairs) {
     test(`${id} night ${i + 1} has complete diagnostics, feedback and recovery`, () => {
       assert.equal(night.outputs.length, commands.length);
       for (const [j, output] of night.outputs.entries()) terminal(output, commands[j].cmd);
+      if (night.allLabels) terminal(night.allLabels, "get pods --show-labels");
       index(night.fix, fixes, "fix");
       assert.equal(night.feedback.length, fixes.length);
       for (const [j, message] of night.feedback.entries()) {

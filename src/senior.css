@@ -1,0 +1,119 @@
+@layer diagnostics {
+  .mode-switch {
+    display: grid;
+    position: relative;
+    grid-template-columns: 30% 44% 26%;
+    width: min(100%, 25rem);
+    margin-top: clamp(1.05rem, 2.65svh, 2.25rem);
+    border-bottom: 1px solid #ffffff29;
+    font-size: clamp(.73rem, .96vw, .97rem);
+    color: #a1a1aa;
+    letter-spacing: -.025em;
+  }
+  .mode-switch::before {
+    position: absolute;
+    content: "";
+    inset: auto auto -1px 0;
+    width: 30%;
+    height: 2px;
+    background: var(--color-signal);
+    transform-origin: left;
+  }
+  .senior .mode-switch::before { transform: translateX(100%) scaleX(1.4667) }
+  .daily .mode-switch::before { transform: translateX(246.667%) scaleX(.8667) }
+  .mode-switch button {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: .6em;
+    min-height: 2.8rem;
+    white-space: nowrap;
+  }
+  .mode-switch [aria-pressed=true] { color: var(--color-paper) }
+  .mode-switch [aria-pressed=true] svg { color: var(--color-signal) }
+  .mode-switch svg { width: 1em; height: 1em }
+  .brief .mode-switch + .launch { margin-top: clamp(1.2rem, 2.8svh, 2.25rem) }
+  .brief .launch .cta { width: min(100%, clamp(15.4rem, 19vw, 19.5rem)) }
+  .senior .console-keys :is(kbd,span):first-of-type, .senior .segments { display: none }
+  .senior .console-keys kbd:nth-child(3) { margin-left: 0 }
+  .senior .evidence { margin-bottom: 0 }
+  .senior [data-phase="done"] .evidence { margin-bottom: 1rem }
+  .senior .evidence::after { content: ""; flex: 1; border-top: 1px dashed #ffffff24 }
+  .senior #points { order: 1 }
+  #mode-link { color: var(--muted); display: inline-flex; align-items: center; min-height: 44px }
+  .service-indicator { padding: clamp(1rem, 2.75svh, 1.9rem) var(--inset) }
+  #service-label { color: #c0c0ca }
+  .service-reading { display: flex; align-items: center; gap: 1.3rem; margin-block: .68rem }
+  #service-value { font-size: clamp(2.4rem, 4vw, 4rem); line-height: 1; letter-spacing: -.055em; font-variant-numeric: tabular-nums }
+  .service-scale { display: flex; flex: 1; gap: 3px; height: clamp(1.6rem, 2.6vw, 2.7rem) }
+  .service-scale i { flex: 1; background: #333338 }
+  .service-scale i.lit { background: #b6b6bf }
+  .service-scale i.lit:not(:has(+ .lit)), .service-scale:not(:has(.lit)) i:first-child { background: var(--color-signal) }
+  .service-objective { display: flex; justify-content: space-between; gap: .4rem; color: var(--muted); font: 400 clamp(.72rem,.92vw,.95rem)/1.6 var(--font-mono) }
+  #service-detail { color: #cdccd3 }
+  #senior-stages { border-bottom: var(--line) }
+  #senior-stages li {
+    display: flex;
+    align-items: center;
+    padding-inline: var(--inset);
+    border-top: var(--line);
+    gap: .92rem;
+    min-height: clamp(2.85rem, 6.35svh, 4.3rem);
+    font-size: clamp(.87rem, 1.1vw, 1.15rem);
+    color: #94949d;
+  }
+  #senior-stages li code { margin-left: auto; font-size: .85em; color: #a1a1aa }
+  #senior-stages i { width: .55rem; height: .55rem; border: 1px solid #66666c }
+  #senior-stages .active, #senior-stages .passed { color: var(--color-paper) }
+  #senior-stages .active i { background: var(--color-signal); border-color: var(--color-signal) }
+  #senior-stages .active code { color: var(--color-paper) }
+  #senior-stages .passed i { width: .68rem; height: .38rem; border: solid var(--color-paper); border-width: 0 0 1.5px 1.5px; transform: translateY(-2px) rotate(-45deg) }
+  .senior-welcome { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 2rem; margin-top: 2em }
+  .senior-welcome strong { color: var(--color-paper); font-size: 1.06em }
+  .senior-welcome .manual-syntax { color: var(--muted); margin-bottom: 1.3rem; overflow-wrap: anywhere }
+  .senior-welcome div { display: contents }
+  .senior-welcome div span { color: var(--muted) }
+  .senior-welcome code { color: #d4d4db; padding-block: .26em }
+  .response.refusal { color: var(--color-paper); padding-left: 1em; border-left: 2px solid var(--color-signal) }
+  .shell-reference details { border-top: var(--line) }
+  .shell-reference details:last-child { border-bottom: var(--line) }
+  .shell-reference summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer; min-height: 3.1rem; list-style: none }
+  .shell-reference summary::-webkit-details-marker { display: none }
+  .shell-reference summary::after { content: "+"; color: var(--muted); font-family: var(--font-mono) }
+  .shell-reference details[open] summary::after { content: "−"; color: var(--color-signal) }
+  .shell-reference pre { font-size: .83rem; white-space: pre-wrap; overflow-wrap: anywhere; padding-bottom: 1rem; line-height: 1.8; color: #ceced7 }
+  #dialog-contents .ref-foot { font-size: .85rem; margin-bottom: 0 }
+  .senior #pm-track { grid-template-columns: repeat(6, minmax(0, 1fr)) }
+  .senior #pm-track::before, .senior #pm-track::after { inset-inline: 8.3333% }
+  .senior #pm-check .pm-output > .typed-line { padding-block: 1rem; font: 400 var(--code-size, .85rem)/1.65 var(--font-mono) }
+  @media (hover:hover) {
+    .mode-switch button:hover, #mode-link:hover { color: var(--color-paper) }
+    .mode-switch button:hover, .shell-reference summary:hover { background: #ffffff08 }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .mode-switch { animation: settle .48s .12s var(--settle) backwards }
+    .mode-switch::before { transition: transform .28s var(--settle) }
+    .mode-switch button, .service-scale i, #senior-stages li { transition: color .2s, background-color .2s }
+    .senior-welcome, .shell-reference pre, #senior-stages .active i, #senior-stages .passed i { animation: receive .24s ease-out }
+  }
+  @media (min-width: 40rem) and (max-width: 64rem), (max-width: 23rem) {
+    .mode-switch [data-mode=senior] svg { display: none }
+  }
+  @media (min-width: 40rem) and (max-width: 53rem) {
+    .mode-switch { grid-area: 2/2; margin-top: 0 }
+    .brief .mode-switch + .launch { grid-area: 3/2; margin-top: 0 }
+  }
+  @media (max-width: 39.99rem) {
+    .mode-switch { margin-top: .68rem; width: 100%; font-size: clamp(.69rem,3.2vw,.84rem) }
+    .brief .mode-switch + .launch { margin-top: 1rem }
+    .brief .launch .cta { width: 58% }
+    .senior-welcome { margin-top: 1.2em; column-gap: 1rem }
+    .senior-welcome .manual-syntax { margin-bottom: .8rem }
+    .senior-welcome div span { font-size: .93em }
+    .service-scale { max-width: 10rem; margin-left: auto }
+  }
+  @media (max-width: 23rem) {
+    .brief .launch .cta { width: 100% }
+    .senior-welcome { column-gap: .6rem; font-size: .72rem }
+  }
+}

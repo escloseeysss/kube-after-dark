@@ -25,6 +25,7 @@
   }
   .journal-head p { margin-top: 1rem; color: #b6b6bf; font-size: clamp(.94rem,1.17vw,1.2rem); line-height: 1.55 }
   .nights {
+    position: relative;
     border: 1px solid #ffffff29;
     flex-shrink: 0;
     font: 400 .82rem/1 var(--font-mono);
@@ -42,6 +43,15 @@
     letter-spacing: .04em;
   }
   .nights button + button { border-left: 1px solid #ffffff29 }
+  .nights::after {
+    position: absolute;
+    inset: auto auto -1px 0;
+    width: 50%;
+    height: 2px;
+    content: "";
+    background: var(--color-signal);
+  }
+  .nights:has(:last-child[aria-pressed="true"])::after { transform: translateX(100%) }
   .nights button::before { content: ""; width: 7px; height: 7px; border: 1px solid var(--color-steel) }
   .nights [aria-pressed="true"] { color: var(--color-paper); background: #ffffff0c }
   .nights [aria-pressed="true"]::before { border-color: var(--color-signal); background: var(--color-signal) }
@@ -83,6 +93,27 @@
     padding-block: .95rem;
     font-weight: 600;
   }
+  .event-name { display: inline-block }
+  .event-status:not([hidden]) {
+    display: block;
+    margin-top: .42rem;
+    color: #b6b6bf;
+    font-size: .68rem;
+    font-weight: 400;
+    letter-spacing: .055em;
+  }
+  .event-status::before { content: ""; display: inline-block; width: .4rem; height: .4rem; margin-right: .45rem; background: var(--color-signal) }
+  .event[data-phase="open"] .event-status { color: #93939e }
+  .event[data-phase="open"] .event-status::before { background: transparent; border: 1px solid currentColor }
+  .event[data-phase="done"] .event-status { color: var(--color-paper) }
+  .event[data-phase="done"] .event-status::before {
+    background: none;
+    width: .55rem;
+    height: .32rem;
+    border-bottom: 1px solid;
+    border-left: 1px solid;
+    transform: translateY(-.12rem) rotate(-45deg);
+  }
   .trace { display: flex; align-items: center; gap: 1rem; justify-content: space-between; color: #898993 }
   .trace svg { display: block; height: 1.75rem; min-width: 0; width: 52% }
   .latest { font-size: clamp(.82rem,1vw,1.04rem); white-space: nowrap; color: #c0c0c7 }
@@ -108,6 +139,13 @@
     border-right: var(--line);
   }
   .history svg { height: 100%; width: 100%; color: #d4d4d8 }
+  .plot-area { fill: #f4f4f510 }
+  .history input { touch-action: pan-y }
+  .history:hover .sample i, .history:focus-within .sample i {
+    outline: 1px solid var(--color-signal);
+    outline-offset: 4px;
+  }
+  .plot:has(:focus-visible, :hover) .reading-value { color: var(--color-signal) }
   .sample {
     position: absolute;
     inset-block: 0;
@@ -141,6 +179,8 @@
   .report-actions { gap: clamp(1rem,2.3vw,2.75rem) }
   .report .cta { min-height: 3rem; font-size: .94rem; width: clamp(12.5rem,15vw,16rem); padding-inline: 1.2rem }
   .copy-link { font-size: .9rem; font-weight: 600; color: #b6b6bf; min-height: 44px }
+  .copy-link:not(.copied) path:last-child, .copy-link.copied path:first-child { display: none }
+  .copy-link.copied svg { color: var(--color-signal) }
   .manual-copy { margin-top: 1rem; font-size: .85rem; width: 100%; padding: .65rem; border: var(--line) }
   .log-end { min-height: 5.25rem; color: #a1a1aa; font-size: .84rem }
   .log-end a { min-height: 44px }
@@ -152,14 +192,25 @@
   }
   @media (hover: hover) {
     .event-toggle:hover { background: #ffffff0a; color: var(--color-paper) }
+    .event-toggle:hover .fold { color: var(--color-signal) }
     .nights button:hover, .copy-link:hover, .log-end a:hover { color: var(--color-paper) }
     .navbar .jump-link:hover svg { transform: translateY(3px) }
   }
   @media (prefers-reduced-motion: no-preference) {
     html { scroll-behavior: smooth }
     .fold::after, .event-toggle::before, .event-toggle, .nights button { transition: transform .18s, background-color .18s, color .18s }
-    .event-body:not([hidden]) { animation: reveal .22s ease-out }
-    @keyframes reveal { from { opacity: .2; transform: translateY(-4px) } }
+    .event-body:not([hidden]) .report > *, .event-body:not([hidden]) .plot { animation: settle .28s var(--settle) backwards }
+    .event-body:not([hidden]) .report-actions { animation-delay: .06s }
+    .event-body:not([hidden]) .plot svg { animation: trace-in .5s var(--settle) }
+    .nights::after { transition: transform .32s var(--settle) }
+    .trace, .fold, .reading-value, .sample i, .log-end svg, .copy-link, .event-name {
+      transition: color .18s, translate .2s var(--settle), outline-offset .2s var(--settle);
+    }
+    .event-toggle:hover .event-name { translate: .26rem 0 }
+    .event-toggle:hover .trace svg { animation: trace-in .35s var(--settle) }
+    .log-end a[href="#top"]:hover svg { translate: 0 -.2rem }
+    .copy-link.copied path:last-child { stroke-dasharray: 1; animation: draw-leader .25s ease-out }
+    @keyframes trace-in { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0) } }
   }
   @media (max-width: 67rem) {
     .journal { width: 94%; --tray: 8.5rem; --gutter: 1rem }

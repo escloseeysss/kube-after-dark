@@ -1,0 +1,332 @@
+@layer diagnostics {
+  .dispatch-meta .monitor-link { padding-left: .4rem }
+  .navbar .wordmark { white-space: nowrap }
+  .monitor-link svg { color: var(--color-signal) }
+  .open-plot { color: #c4c4cc }
+  #pm-monitor:not([hidden]) { display: flex; align-items: center; gap: .5em; padding: .85rem var(--inset); min-height: 44px; border-bottom: var(--line); grid-column: 1 / -1 }
+  @media (min-width: 53.01rem) {
+    .navbar nav { gap: clamp(1.2rem, 2.25vw, 3.2rem) }
+  }
+  @media (max-width: 81rem) {
+    .navbar .monitor-link svg { display: none }
+    .shift-link { gap: .5rem }
+  }
+  @media (max-width: 72rem) {
+    .navbar .shift-link { display: none }
+  }
+  @media (max-width: 53rem) {
+    .navbar nav { gap: 1.15rem }
+    .navbar .monitor-link svg { display: block; width: 21px }
+    .navbar .monitor-link span { position: absolute; clip-path: inset(100%); width: 1px; height: 1px; overflow: hidden }
+  }
+  @media (max-width: 45rem) {
+    .navbar nav { gap: clamp(.66rem,2.7vw,1rem) }
+    .navbar .nav-link[href^="https"] svg { display: none }
+    #dispatch-time { display: none }
+    .dispatch-meta .monitor-link { margin-left: auto; gap: .26rem }
+  }
+  @media (max-width: 26rem) {
+    .navbar .nav-link[href^="https"] { display: none }
+    .navbar nav { gap: clamp(.55rem,3vw,.85rem) }
+    .dispatch-meta .monitor-link { padding-left: 0 }
+    .dispatch-meta .monitor-link svg { display: none }
+  }
+  body:has(#monitoring:not([hidden])) > :is(#top, #journal, #terminal, #results, #postmortem),
+  #monitoring [hidden] { display: none !important }
+  #monitoring {
+    --gut: clamp(1.25rem, 2.4vw, 3.25rem);
+    --small: clamp(.74rem,.94vw,1rem);
+    --chart-font: clamp(.64rem,.8vw,.85rem);
+    --active: var(--color-signal);
+    width: min(91.6%,112rem);
+    border-inline: var(--line);
+    min-height: 100svh;
+    outline: none;
+  }
+  #monitoring:not([hidden]) { display: flex; flex-direction: column }
+  #monitoring .rule::after { top: 0 }
+  #monitoring .junctions { top: .5px }
+  #monitoring :focus-visible { outline-offset: -2px }
+  .monitor-nav, .monitor-toolbar { display: grid; grid-template-columns: var(--rail) 1fr; align-items: stretch }
+  .monitor-nav { min-height: clamp(4rem,8.5svh,6rem); grid-template-columns: var(--rail) auto 1fr }
+  .monitor-nav .wordmark, .monitor-tools, .board-tabs, .board-tabs button, .return-shell,
+  .monitor-filters, .monitor-picker, #monitor-compare, .monitor-window, .monitor-foot, .monitor-files { display: flex; align-items: center }
+  .monitor-nav .wordmark { gap: .65rem; padding-left: var(--gut); font-weight: 700 }
+  .board-tabs { gap: clamp(1rem,2.45vw,3rem); padding-left: var(--gut) }
+  .board-tabs button, .return-shell { gap: .6em; font-size: clamp(.91rem,1.16vw,1.15rem); font-weight: 600 }
+  .board-tabs button { position: relative; color: var(--muted); height: 100% }
+  .board-tabs button::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--active); transform: scaleX(0) }
+  .board-tabs [aria-pressed=true] { color: var(--color-paper) }
+  .board-tabs [aria-pressed=true]::after { transform: scaleX(1) }
+  .board-tabs [aria-pressed=true] svg, .return-shell svg { color: var(--active) }
+  .monitor-tools { justify-content: end; padding-right: var(--gut); gap: var(--gut) }
+  .return-shell { min-height: 44px }
+  .monitor-heading { padding: clamp(1.16rem,2.75svh,2.2rem) var(--gut); border-right: var(--line) }
+  .monitor-heading p, .monitor-condition, .monitor-stamp { color: var(--muted) }
+  .monitor-heading .slash { margin-inline: .55em }
+  .monitor-picker { position: relative; width: fit-content; gap: .85rem }
+  .monitor-picker select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 1rem }
+  .monitor-picker:has(:focus-visible) { outline: 1px solid var(--color-paper); outline-offset: 4px }
+  .monitor-picker svg { color: var(--muted) }
+  .monitor-heading .monitor-picker { margin-top: .45rem }
+  #monitor-title { font-size: clamp(2rem,3.15vw,3.65rem); line-height: 1.06; font-weight: 700; letter-spacing: -.045em }
+  .monitor-filters { padding-inline: var(--gut); gap: clamp(.5rem,1.3vw,1.55rem); font-size: clamp(.83rem,1.06vw,1.05rem); font-weight: 500 }
+  .monitor-night, #monitor-compare, .monitor-window { min-height: 42px; border: 1px solid #ffffff27 }
+  .monitor-night, #monitor-compare { padding-inline: 1em; gap: .7em; white-space: nowrap }
+  #monitor-compare { color: #c5c5cc }
+  #monitor-compare[aria-pressed=true] { border-color: var(--active); color: var(--color-paper) }
+  #monitor-compare[aria-pressed=true] svg { color: var(--active) }
+  #monitor-play { margin-left: auto; min-width: 42px; height: 42px; display: grid; place-items: center; color: #c6c6ce; border: 1px solid #ffffff27 }
+  #monitor-play[aria-pressed=true] { color: var(--active) }
+  #monitor-play:disabled { opacity: .35; cursor: default }
+  #monitor-play[aria-pressed=true] path:first-child, #monitor-play[aria-pressed=false] path:last-child { display: none }
+  .monitor-window { font: 400 var(--small)/1 var(--font-mono) }
+  .monitor-window button { height: 40px; min-width: 3.5em; padding-inline: .65em; color: #ababb5 }
+  .monitor-window button + button { border-left: var(--line) }
+  .monitor-window [aria-pressed=true] { background: #f4f4f517; color: white }
+  #grafana-view, #prometheus-view { display: grid; grid-template-columns: var(--rail) minmax(0,1fr); flex: 1 }
+  #grafana-view { grid-template-rows: minmax(auto, 1.2fr) auto }
+  .monitor-overview { border-right: var(--line); display: flex; flex-direction: column; padding: clamp(1rem,2.5svh,2rem) var(--gut) .63rem; justify-content: space-between; gap: 1.2rem }
+  .monitor-condition, .metric-main p { display: flex; justify-content: space-between; align-items: center }
+  #monitor-status { display: flex; align-items: center; gap: .65rem; color: var(--active) }
+  #monitor-status::before { content: ""; width: 7px; height: 7px; background: currentColor }
+  #monitor-status.healthy { color: var(--color-paper) }
+  #metric-name, .chart-head h3 { color: #e6e6ec; font-size: clamp(.96rem,1.18vw,1.3rem); letter-spacing: -.025em; font-weight: 600 }
+  #metric-value { display: block; font-size: clamp(3.8rem,6vw,7rem); line-height: 1; letter-spacing: -.065em; margin: .1em 0 .17em -.045em; font-variant-numeric: tabular-nums }
+  .metric-main p { color: #b2b2bd; font-size: clamp(.8rem,1vw,1rem) }
+  #metric-time { font-size: .92em; color: var(--muted) }
+  #monitor-markers { display: flex; border-top: var(--line); align-items: start; flex-wrap: wrap; gap: 0 1.5em; font-size: var(--chart-font) }
+  .monitor-event { display: flex; align-items: center; gap: .58em; min-height: 42px; color: #aaaab4 }
+  .monitor-event time { color: #dedee6 }
+  .monitor-event i, .chart-event::before { background: var(--color-ink); border: 1px solid #acacb6; width: 7px; height: 7px; transform: rotate(45deg) }
+  .monitor-event[aria-pressed=true] i, .chart-event.is-alert::before { border-color: var(--active); background: var(--active) }
+  .monitor-event[aria-pressed=true] { color: white }
+
+  /* Charts share a time cursor. Axis text stays at CSS pixel size. */
+  #monitor-secondary { grid-column: 1 / -1; display: grid; grid-template-columns: var(--rail) repeat(2,minmax(0,1fr)); border-top: var(--line) }
+  #monitor-secondary > :not(:last-child) { border-right: var(--line) }
+  #monitor-primary { display: flex }
+  .monitor-panel {
+    --trace: #dedee4;
+    --trace-b: #ff6121;
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    padding: clamp(.7rem,1.25svh,1.25rem) var(--gut) clamp(.65rem,1.35svh,1.2rem);
+  }
+  #monitor-primary .monitor-panel, #query-graph .monitor-panel, #monitor-zoom .monitor-panel { --trace: var(--active); --trace-b: #e3e3e8 }
+  .chart-head { display: flex; align-items: center; gap: .18rem; margin-right: -.55rem }
+  .chart-head h3 { margin-right: auto }
+  .view-query, .panel-expand { min-width: 36px; height: 40px; color: #a3a3ad; display: grid; place-items: center }
+  .view-query { letter-spacing: -.07em; font-size: .9rem }
+  .panel-expand::before, .panel-expand::after { content: ""; grid-area: 1 / 1; width: 14px; height: 14px; border: solid currentColor; border-width: 1.5px 1.5px 0 0 }
+  .panel-expand::before { clip-path: polygon(45% 0,100% 0,100% 55%,80% 55%,80% 20%,45% 20%) }
+  .panel-expand::after { clip-path: polygon(45% 0,100% 0,100% 55%,80% 55%,80% 20%,45% 20%); rotate: 180deg }
+  .panel-expand[aria-expanded=true]::before, .panel-expand[aria-expanded=true]::after { width: 17px; height: 1.5px; background: currentColor; border: none; clip-path: none; rotate: 45deg }
+  .panel-expand[aria-expanded=true]::after { rotate: -45deg }
+  .chart-frame {
+    position: relative;
+    margin: 1.76rem 1.1rem 1.95rem 2.5rem;
+    min-height: clamp(5.5rem,12.8svh,10rem);
+    flex: 1;
+    font-size: var(--chart-font);
+    background-image: linear-gradient(to right,#ffffff0a 1px,transparent 1px), linear-gradient(to bottom,#ffffff06 1px,transparent 1px);
+    background-size: 12.5% var(--tick-size);
+    border-right: var(--line);
+  }
+  #monitor-primary .chart-frame, #query-graph .chart-frame { min-height: clamp(9rem,19.4svh,15rem); margin-top: 2.15rem; margin-left: 3.15rem }
+  .chart-frame:focus-within:has(:focus-visible) { outline: 1px solid #bbbbc5; outline-offset: 5px }
+  .chart-y, .chart-x { position: absolute; color: var(--muted); line-height: 1; pointer-events: none }
+  .chart-y { right: calc(100% + .86em); translate: 0 50% }
+  .chart-x { top: calc(100% + .96em); translate: -50% 0 }
+  .chart-event { position: absolute; inset-block: 0; border-left: 1px dashed #ffffff34 }
+  .chart-event::before { position: absolute; content: ""; left: -4px; bottom: -6px; width: 6px; height: 6px }
+  .monitor-series { color: var(--trace) }
+  .monitor-series.secondary { color: var(--trace-b) }
+  .monitor-series svg, .chart-fill { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible }
+  .monitor-series svg { stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linejoin: round }
+  .monitor-series.previous svg { stroke-dasharray: 5 4; opacity: .78 }
+  .monitor-series.previous .chart-dot { background: var(--color-ink); outline: 1px solid currentColor }
+  .chart-fill {
+    background: repeating-linear-gradient(-50deg, transparent 0 4px,currentColor 4px 5px);
+    opacity: .12;
+  }
+  #monitor-primary .chart-fill { opacity: .24 }
+  .chart-dot { position: absolute; z-index: 2; left: var(--cross); width: 7px; height: 7px; background: currentColor; translate: -50% 50% }
+  .chart-cross { position: absolute; left: var(--cross); top: 0; height: 100%; border-left: 1px dashed #d6d6e380 }
+  .chart-stamp { position: absolute; z-index: 1; left: var(--cross); bottom: calc(100% + 3px); color: var(--color-paper); background: #202026; padding: .18em .45em }
+  .chart-cursor { position: absolute; cursor: crosshair; inset: -6px -2px; height: calc(100% + 12px); width: calc(100% + 4px); opacity: 0; z-index: 3; touch-action: pan-y }
+  .chart-cursor::-webkit-slider-thumb { appearance: none; width: 4px; height: 44px }
+  .chart-cursor, .chart-cursor::-webkit-slider-runnable-track { appearance: none }
+  .chart-legends { font-size: clamp(.7rem,.91vw,.97rem); color: #bdbdc8 }
+  .legend-row, .chart-key { display: flex; align-items: center }
+  .legend-row { flex-wrap: wrap; gap: 0 1.45em }
+  .chart-key { gap: .62em; min-height: 2.15rem }
+  .chart-key[aria-pressed=false] { opacity: .55; text-decoration: line-through }
+  .chart-key strong { color: var(--color-paper); font-size: .97em; font-weight: 400 }
+  .chart-key i { width: 1.24em; border-top: 2px solid var(--trace) }
+  .chart-key.second i { border-color: var(--trace-b) }
+  .chart-key.dashed i { border-top-style: dashed }
+  .legend-night { color: var(--muted) }
+  #monitor-zoom { width: min(96vw,108rem); height: 90dvh; max-width: none; max-height: 94dvh; border: 1px solid #ffffff30 }
+  #monitor-zoom::backdrop { background: #000c }
+  #monitor-zoom .monitor-panel { height: 100%; padding: 2.5vw }
+  body:has(#monitor-zoom[open]) { overflow: hidden }
+
+  /* Prometheus query workspace */
+  .metric-list { border-right: var(--line); min-width: 0; padding-block: var(--gut) }
+  .metric-list h3 { padding: 0 var(--gut) 1.2rem; color: var(--muted) }
+  .metric-choice { width: 100%; border-top: var(--line); text-align: left; display: grid; gap: .28rem; padding: 1em var(--gut); font-weight: 500; font-size: clamp(.94rem,1.16vw,1.28rem) }
+  .metric-choice code { font-size: .8em; color: var(--muted); overflow-wrap: anywhere }
+  .metric-choice[aria-pressed=true] { box-shadow: inset 2px 0 var(--active); background: #ffffff06 }
+  .metric-choice[aria-pressed=true] code { color: #dddddf }
+  .query-help { border-top: var(--line); font-size: .89rem; color: #bebec7; line-height: 1.65 }
+  .query-help summary { padding: 1rem var(--gut); cursor: pointer }
+  .query-help p, .query-help code { display: block; padding: 0 var(--gut) .85rem; overflow-wrap: anywhere }
+  .query-help code { font-size: .8rem }
+  .query-desk { min-width: 0; display: flex; flex-direction: column }
+  #promql-form { padding: 1.6rem var(--gut) 1rem; border-bottom: var(--line) }
+  #promql-form label { display: block; margin-bottom: .7rem; color: var(--muted) }
+  .query-box { display: flex; border: 1px solid #ffffff42 }
+  .query-box:focus-within { border-color: #ffffffa3 }
+  #promql-input { padding-inline: 1rem; flex: 1; width: 0; min-width: 0; font-size: clamp(.86rem,1.06vw,1.04rem) }
+  .query-box button { display: flex; gap: 1em; justify-content: center; align-items: center; color: var(--color-ink); background: var(--active); min-height: 3.1rem; font-weight: 700; padding-inline: 1.2em; font-size: .94rem }
+  #query-samples { display: flex; margin-top: .6rem; align-items: center; flex-wrap: wrap; gap: 0 1.35em }
+  #query-samples button { color: #b4b4bd; font-size: var(--small); min-height: 2.2rem }
+  #query-results { flex: 1; display: flex; flex-direction: column; padding-bottom: 1rem }
+  #query-error { margin: var(--gut); color: #d4d4db; padding-left: 1rem; border-left: 2px solid var(--active) }
+  #query-graph { flex: 1; display: flex }
+  #query-results table { width: calc(100% - 2 * var(--gut)); table-layout: fixed; margin-inline: var(--gut); text-align: left; font-size: var(--small) }
+  #query-results :is(th, td) { padding-block: .85rem; border-top: var(--line); overflow-wrap: anywhere; font-weight: 400 }
+  #query-results th { color: var(--muted) }
+  #query-results tr > :last-child { width: 9rem; text-align: right }
+
+  .monitor-foot { justify-content: space-between; min-height: clamp(3.65rem, 7.2svh, 5rem); padding-inline: var(--gut) }
+  .monitor-files, .monitor-stamp { gap: clamp(1rem,2vw,2rem) }
+  .monitor-stamp { display: flex; align-items: center }
+  #monitor-span { letter-spacing: .015em; text-transform: none }
+  .monitor-files a { display: inline-flex; align-items: center; min-height: 44px; color: #c7c7d0; font-size: clamp(.84rem,1.06vw,1.02rem); font-weight: 500 }
+  @media (hover:hover) {
+    .monitor-link:hover, .open-plot:hover, .board-tabs button:hover, .chart-head button:hover, .monitor-event:hover, .monitor-files a:hover,
+    #query-samples button:hover, .monitor-picker:hover svg, .chart-key:hover { color: white }
+    .monitor-window button:hover, #monitor-compare:hover, .metric-choice:hover, .monitor-night:hover, #monitor-play:enabled:hover { background: #ffffff0d }
+    .query-box button:hover { background: var(--color-paper) }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .monitor-series:not(.previous) polyline { stroke-dasharray: 1; animation: monitor-trace .48s var(--settle) backwards }
+    .chart-fill, .monitor-overview, #monitor-zoom[open] { animation: receive .26s ease-out }
+    .board-tabs button::after, .monitor-filters button, .metric-choice, .monitor-files a { transition: color .18s, transform .23s ease, background-color .2s }
+  }
+  @keyframes monitor-trace { from { stroke-dashoffset: 1 } }
+}
+
+@layer diagnostics {
+  @media (max-width: 67rem) {
+    #monitoring { width: 94%; --gut: 1.25rem }
+    .monitor-nav { grid-template-columns: 30% auto 1fr }
+    .monitor-filters { gap: .65rem }
+    .monitor-night, #monitor-compare { padding-inline: .7em }
+    .chart-head h3 { font-size: .9rem }
+    .legend-row { gap: 0 1em }
+    .chart-frame { margin-left: 2.1rem }
+  }
+  @media (max-width: 53rem) {
+    #monitoring { width: calc(100% - 2rem); --gut: 1.15rem }
+    .monitor-nav { grid-template-columns: auto 1fr auto; min-height: 3.8rem }
+    .monitor-nav .wordmark span { display: none }
+    .monitor-toolbar { grid-template-columns: 1fr auto }
+    .monitor-heading { border: 0 }
+    .monitor-filters { gap: .55rem; padding-left: 0 }
+    #monitor-compare { font-size: .77rem }
+    .monitor-night { gap: .3rem }
+    .monitor-window button { min-width: 3.1em }
+    #grafana-view { grid-template-rows: auto auto; grid-template-columns: 42% minmax(0,1fr) }
+    #monitor-secondary { grid-template-columns: repeat(2,minmax(0,1fr)) }
+    #monitor-secondary > :nth-child(2) { border-right: none }
+    #monitor-secondary > :last-child { grid-column: 1 / -1; border-top: var(--line) }
+    .monitor-condition { gap: .4rem }
+    #metric-value { font-size: 3.6rem }
+    .monitor-overview { gap: 1rem }
+    .chart-legends { font-size: .73rem }
+    .chart-frame { min-height: 7.2rem }
+    #monitor-primary .chart-frame, #query-graph .chart-frame { margin-left: 2.38rem }
+    #monitor-span { font-size: .65rem }
+    .monitor-stamp span:first-child { display: none }
+    .query-box button span { display: none }
+    #promql-input { padding-inline: .65rem; font-size: 1rem }
+    #query-results tr > :last-child { width: 6rem }
+    .metric-choice { font-size: .85rem }
+  }
+  @media (max-width: 47rem) {
+    #monitor-compare span { position: absolute; width: 1px; height: 1px; clip-path: inset(100%); overflow: hidden }
+    #monitor-compare { width: 42px; justify-content: center }
+  }
+  @media (max-width: 39.99rem) {
+    #monitoring { width: calc(100% - 1.4rem); --gut: 1rem }
+    .monitor-nav { grid-template-columns: 1fr auto; grid-template-rows: 3.55rem 3rem }
+    .monitor-nav .wordmark span { display: block }
+    .monitor-nav .wordmark { gap: .45rem; font-size: .96rem }
+    .monitor-tools { gap: 1rem }
+    .return-shell { font-size: .84rem; gap: .28rem }
+    .board-tabs { grid-column: 1/-1; grid-row: 2; border-top: var(--line); gap: 1.75rem }
+    .board-tabs button { font-size: .91rem }
+    .monitor-toolbar { grid-template-columns: 1fr; padding-bottom: 1rem }
+    .monitor-heading { display: flex; align-items: center; justify-content: space-between; padding-block: .92rem }
+    .monitor-heading .micro { order: 1; font-size: .63rem; letter-spacing: .03em }
+    .monitor-heading .micro > :not(:last-child) { display: none }
+    .monitor-heading .monitor-picker { margin-top: 0; gap: .5rem }
+    #monitor-title { font-size: 1.85rem }
+    .monitor-filters { padding-inline: var(--gut); font-size: .8rem; gap: .4rem }
+    .monitor-window button { min-width: 3.15em }
+    #grafana-view, #prometheus-view, #monitor-secondary { display: block }
+    #monitor-secondary > :not(:last-child), .monitor-overview { border-right: none }
+    #monitor-secondary > :nth-child(2), #monitor-primary { border-top: var(--line) }
+    .monitor-overview { padding-block: 1rem .2rem; gap: .65rem }
+    .metric-main { display: grid; align-items: center; grid-template-columns: auto 1fr; gap: .3rem 1rem }
+    #metric-value { grid-area: 1/1/3/2; font-size: 3rem; margin: 0 }
+    .metric-main p, #metric-name { text-align: right }
+    .metric-main p { justify-content: end; font-size: .75rem; gap: .75rem }
+    .monitor-event { font-size: .68rem }
+    .monitor-event i { width: 6px; height: 6px }
+    #monitor-markers { gap: 0 1em }
+    #monitor-markers:has(:nth-child(3)) .monitor-event { gap: .34em; font-size: .62rem }
+    #monitor-primary .chart-frame { margin-top: 1.85rem }
+    .chart-frame { min-height: 9rem }
+    .chart-key { min-height: 2.5rem }
+    .view-query, .panel-expand { width: 42px; height: 42px }
+    .chart-head h3 { font-size: 1rem }
+    .monitor-foot { flex-wrap: wrap; padding-block: .65rem; gap: .3rem }
+    .monitor-files { gap: 1.5rem }
+    .monitor-stamp { width: 100%; justify-content: space-between }
+    .monitor-stamp span:first-child { display: inline }
+    .monitor-files a { font-size: .85rem }
+    .metric-list { padding-block: 0; border: none; border-bottom: var(--line) }
+    .metric-list h3 { display: none }
+    #metric-catalog { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)) }
+    .metric-choice { border-top: none; border-bottom: var(--line); padding: .75rem .9rem; font-size: .8rem }
+    .metric-choice:nth-child(odd) { border-right: var(--line) }
+    .metric-choice code { display: none }
+    .query-help { border: 0 }
+    .query-help summary { padding-block: .7rem; font-size: .81rem }
+    #promql-form { padding-block: 1.05rem .45rem }
+    #query-samples { gap: 0 1.15rem }
+    .query-box button { padding-inline: .9rem }
+    #query-results table { font-size: .71rem }
+  }
+  @media (max-width: 24rem) {
+    #monitoring { --gut: .75rem }
+    .monitor-nav .wordmark { font-size: .83rem }
+    .return-shell svg { display: none }
+    .monitor-tools, .monitor-filters { gap: .32rem }
+    #monitor-compare, #monitor-play { width: 36px; min-width: 36px }
+    .monitor-night { padding-inline: .4em }
+    .monitor-window button { min-width: 2.7em; padding-inline: .31em }
+    .monitor-stamp span:first-child { display: none }
+    #metric-value { font-size: 2.55rem }
+    #metric-name { font-size: .88rem }
+    .metric-main p { font-size: .68rem }
+    .legend-row { gap: 0 .7em }
+    .chart-key { gap: .4em }
+  }
+}

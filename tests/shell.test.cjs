@@ -37,11 +37,50 @@ test("resource shortcuts, names, selectors and column flags stay distinct", () =
   assert.equal(lookup(checkout, "get pods -l app"), -1);
   assert.equal(lookup(worker, "get po --selector=app=worker"), 0);
   assert.equal(lookup(worker, "get pod -l=app=rabbit"), 2);
-  assert.equal(lookup(worker, "get pods"), -1);
+  assert.equal(lookup(worker, "get pods"), 5);
+  assert.equal(lookup(rollout, "k -n billing get po"), 6);
   assert.equal(lookup(rollout, "get replicasets -l app=rates"), 1);
   assert.equal(lookup(rollout, "events --types Warning"), 2);
   assert.equal(lookup(rollout, "get deployment/rates --output=yaml"), 4);
   assert.equal(lookup(rollout, "top node"), 5);
+});
+
+test("namespace pod lists reflect both nights without replacing evidence or verification", () => {
+  for (const pair of [worker, rollout]) {
+    const index = lookup(pair, "kubectl get pods");
+    assert.equal(lookup(pair, "k get po -n " + pair.namespace), index);
+    assert.equal(lookup(pair, "k get pods -n shop"), -1);
+    assert.equal(pair.commands[index].quick, false);
+    for (const [number, night] of pair.nights.entries()) {
+      const output = night.outputs[index];
+      assert.ok(!night.evidence.includes(index));
+      assert.notEqual(index, night.verify);
+      if (pair === worker) {
+        assert.equal(output.match(/CrashLoopBackOff/g).length, 2);
+        assert.equal(output.match(/rabbit-\d +1\/1 +Running/g).length, 3);
+      } else {
+        assert.equal(output.match(/rates-6866964589-\w+ +1\/1 +Running/g).length, 3);
+        assert.equal(output.includes("rates-758f89b698-r7cmz"), number === 1);
+        assert.equal(output.includes("Pending"), number === 1);
+      }
+    }
+  }
+});
+
+test("checkout shows a LABELS column only for --show-labels", () => {
+  assert.deepEqual([...complete(checkout, "k get po --show-l")], ["kubectl get pods --show-labels"]);
+  for (const [number, night] of checkout.nights.entries()) {
+    const app = number ? "checkout-api" : "checkout";
+    for (const cmd of ["k get po --show-labels", "kubectl get --show-labels=true pods -n shop"]) {
+      const output = context.diagnosticOutput(night, lookup(checkout, cmd), cmd);
+      assert.match(output, /AGE +LABELS\n/);
+      assert.equal(output.split("\n").filter(row => row.endsWith("app=" + app)).length, 3);
+      assert.match(output, /app=gateway$/);
+    }
+    const column = context.diagnosticOutput(night, 2, "k get pods -L app");
+    assert.match(column, /AGE +APP\n/);
+    assert.doesNotMatch(column, /app=/);
+  }
 });
 
 test("log shortcuts preserve the resource, previous flag and requested tail", () => {
@@ -124,7 +163,7 @@ test("tab expands partial aliases and flags into runnable canonical commands", (
   for (const [pair, prefix, slots] of [
     [checkout, "kube", [0, 1, 2, 3, 4, 5]],
     [checkout, "k describe serv", [1]],
-    [checkout, "get po --show-l", [2]],
+    [checkout, "get po --label-co", [2]],
     [checkout, "kubectl -n shop logs deployment/", [3, 4]],
     [checkout, "logs deployment/ch", [3]],
     [checkout, "logs deploy/gateway --ta", [4]],

@@ -1,8 +1,6 @@
 "use strict";
 
 const pm = $("#postmortem");
-const example = new URLSearchParams(location.search).get("example");
-const exampleId = Object.hasOwn(findings, example) ? example : null;
 const pmPlot = $(".pm-plot");
 const sampleControl = pmPlot.querySelector("input");
 const impact = {
@@ -27,22 +25,28 @@ function postmortemData(demo) {
   const command = i => "kubectl " + pair.commands[i].cmd;
   // A cleared terminal still has its original inspection order and accepted commands.
   const order = demo ? issue.evidence : [...run.checked].filter(i => issue.evidence.includes(i));
+  const signal = senior && serviceSignal(run);
+  const restored = senior ? [signal.label[language] + " " + signal.value, signal.detail[language]].join(" · ")
+    : local(summary.restored);
+  const checks = senior ? run.proofs.map(proof => ({
+    ...proof, title: proof.kind === "cluster" ? text("Проверка кластера", "Cluster check") : restored
+  })) : [{
+    title: local(summary.restored), cmd: demo ? command(issue.verify) : run.log.at(-1).command,
+    output: issue.recovered
+  }];
   return {
     demo, ticket: $("#dispatch-id").textContent, cycle: $("#dispatch-night").textContent,
     title: local(incidents[selected].title), effect: local(impact[pair.id]),
     headline: local(summary.headline), cause: local(issue.cause),
-    evidence: order.map(i => ({
-      title: local(summary.evidence[i]), cmd: demo ? command(i) : run.commands.get(i) || command(i),
-      output: issue.outputs[i]
-    })),
+    evidence: order.map(i => {
+      const cmd = demo ? command(i) : run.commands.get(i) || command(i);
+      return {title: local(summary.evidence[i]), cmd, output: senior ? run.read(cmd, false).output : diagnosticOutput(issue, i, cmd)};
+    }),
     attempts: [...(demo ? summaryPreview?.get(id)?.misses ?? [] : run.misses)].map(i => ({
       title: local(pair.fixes[i]), feedback: local(issue.feedback[i])
     })),
     fix: local(pair.fixes[issue.fix]),
-    check: {
-      title: local(summary.restored), cmd: demo ? command(issue.verify) : run.log.at(-1).command,
-      output: issue.recovered
-    },
+    change: run.change, checks, restored,
     prevent: local(issue.prevent), docs: issue.docs
   };
 }
@@ -53,7 +57,7 @@ function markdownReport(data) {
   const block = item => [item.title, "```text\n$ " + item.cmd + "\n" + item.output + "\n```"];
   const sections = [
     "# " + heading("#pm-title") + " · " + data.ticket + " — " + data.title,
-    [heading("#pm-state"), data.cycle, heading("#pm-time"), scene.severity, scene.ns + "/" + scene.service].join(" · "),
+    [heading("#pm-state"), daily ? daily.day + " UTC" : data.cycle, heading("#pm-time"), scene.severity, scene.ns + "/" + scene.service].join(" · "),
     data.effect,
     "## " + heading('[data-text="pmCause"]'),
     data.headline, data.cause,
@@ -63,7 +67,9 @@ function markdownReport(data) {
     sections.push("## " + heading('[data-text="pmAttempts"]'));
     for (const item of data.attempts) sections.push("**" + item.title + "**", item.feedback);
   }
-  sections.push("## " + heading('[data-text="pmFix"]'), data.fix, ...block(data.check),
+  sections.push("## " + heading('[data-text="pmFix"]'), data.fix);
+  if (data.change) sections.push("```text\n$ " + data.change + "\n```");
+  sections.push(...data.checks.flatMap(block),
     "## " + heading('[data-text="pmPrevent"]'), data.prevent, "[" + heading("#pm-docs span") + "](" + data.docs + ")");
   return sections.join("\n\n") + "\n";
 }
@@ -89,6 +95,55 @@ function updateChart() {
 
 sampleControl.addEventListener("input", updateChart);
 
+const pmTrack = $("#pm-track");
+const pmReadout = $("#pm-readout");
+
+function showMoment(index) {
+  pmTrack.style.setProperty("--progress", index / (pmTrack.childElementCount - 1));
+  Array.from(pmReadout.children).forEach((item, i) => item.setAttribute("aria-hidden", String(i !== index)));
+}
+
+function renderTimeline(data, scene, reset) {
+  const steps = [
+    {label: text("Алерт", "Alert") + " · " + scene.time + " UTC", title: data.title},
+    ...data.evidence.map((item, i) => ({...item, label: text("Улика ", "Clue ") + pad(i + 1)})),
+    {label: text("Исправление", "Remediation"), title: data.fix, cmd: data.change},
+    ...data.checks.map(check => ({...check, label: !senior ? text("Проверка сервиса", "Recovery check")
+      : check.kind === "cluster" ? "Kubernetes" : "SLI"}))
+  ];
+  $("#pm-timeline-title").textContent = text("Хронология", "Timeline");
+  const selectedStep = !reset && pmTrack.querySelector(":checked");
+  const index = selectedStep ? Number(selectedStep.value) : steps.length - 1;
+  pmTrack.replaceChildren();
+  pmReadout.replaceChildren();
+  steps.forEach(({label, title, cmd}, i) => {
+    const stop = node("label", "pm-stop", pad(i + 1));
+    stop.title = label;
+    const control = document.createElement("input");
+    control.type = "radio";
+    control.name = "pm-event";
+    control.value = i;
+    control.checked = i === index;
+    control.setAttribute("aria-label", pad(i + 1) + " · " + label);
+    stop.append(control);
+    pmTrack.append(stop);
+
+    const item = node("div", "pm-moment");
+    item.append(node("strong", "micro", label), node("p", "", title));
+    if (cmd) item.append(node("code", "", cmd));
+    pmReadout.append(item);
+  });
+  showMoment(index);
+}
+
+pmTrack.addEventListener("change", event => showMoment(Number(event.target.value)));
+if (window.IntersectionObserver) {
+  const observeTrack = new IntersectionObserver(([entry]) => {
+    pmTrack.classList.toggle("in-view", entry.isIntersecting);
+  }, {threshold: .5});
+  observeTrack.observe(pmTrack);
+}
+
 function nextIncident() {
   const available = (i, n) => sessions.get(incidents[i].id + "-" + n)?.phase !== "done";
   if (available(selected, 3 - night)) return {index: selected, number: 3 - night};
@@ -99,7 +154,7 @@ function nextIncident() {
 }
 
 function renderPostmortem() {
-  const demo = run.phase !== "done" && (run.id === exampleId || Boolean(summaryPreview)) && location.hash === "#postmortem";
+  const demo = view === "postmortem" && (run.id === exampleId || Boolean(summaryPreview));
   pm.hidden = run.phase !== "done" && !demo;
   if (pm.hidden) {
     pm.removeAttribute("data-shift");
@@ -107,10 +162,12 @@ function renderPostmortem() {
     return;
   }
   const data = postmortemData(demo);
+  $("#pm-monitor").hidden = demo;
   const scene = incidents[selected];
   const set = (selector, value) => { pm.querySelector(selector).textContent = value; };
-  const key = run.id + (demo ? "-example" : "");
-  if (pm.dataset.shift !== key) {
+  const key = run.id + (daily ? daily.day : senior ? "-senior" : demo ? "-example" : "");
+  const changed = pm.dataset.shift !== key;
+  if (changed) {
     pm.dataset.shift = key;
     all("#postmortem details").forEach(drawer => { drawer.open = false; });
     sampleControl.max = scene.samples.length;
@@ -118,10 +175,11 @@ function renderPostmortem() {
   }
   set("#pm-ticket", data.ticket);
   set("#pm-night", data.cycle);
-  set("#pm-state", demo ? text("Пример", "Example") : text("Закрыт", "Resolved"));
+  set("#pm-state", daily ? "Daily Challenge" : senior ? "Senior DevOps" : demo ? text("Пример", "Example") : text("Закрыт", "Resolved"));
   set("#pm-incident", data.title);
   set("#pm-time", text("Алерт ", "Alert ") + scene.time + " UTC");
   $("#pm-time").dateTime = scene.time;
+  renderTimeline(data, scene, changed);
   set("#pm-effect", data.effect);
   set("#pm-service", scene.service);
   set("#pm-ns", scene.ns);
@@ -135,45 +193,37 @@ function renderPostmortem() {
   set("#pm-headline", data.headline);
   set("#pm-cause", data.cause);
   set("#pm-fix", data.fix);
-  set("#pm-restored", data.check.title);
+  set("#pm-restored", data.restored);
   set("#pm-prevent", data.prevent);
   $("#pm-docs").href = data.docs;
   $("#pm-evidence .pm-output").replaceChildren(...data.evidence.map(item => renderProof(item)));
-  $("#pm-check .pm-output").replaceChildren(renderProof(data.check, false));
+  $("#pm-check .pm-output").replaceChildren(...data.checks.map(item => renderProof(item, senior)));
+  if (data.change) $("#pm-check .pm-output").prepend(promptLine(data.change));
   $("#pm-attempts").hidden = !data.attempts.length;
   set("#pm-attempts .pm-tally", pad(data.attempts.length));
   $("#pm-attempts .pm-output").replaceChildren(...data.attempts.map(item => renderProof(item)));
 
   fitColumns(pm);
   const save = $("#pm-save");
-  save.download = [data.ticket, run.id, language].join("-") + ".md";
+  save.download = (daily ? "daily-" + daily.day + "-" : senior ? "senior-" : "") + [data.ticket, run.id, language].join("-") + ".md";
   save.href = "data:text/markdown;charset=utf-8," + encodeURIComponent(markdownReport(data));
-  const next = nextIncident();
+  const next = daily ? null : nextIncident();
   $("#pm-compare").hidden = demo || sessions.get(scene.id + "-" + (3 - night))?.phase !== "done";
   const toResults = summaryPreview || (!demo && !next);
   $("#pm-results").hidden = Boolean(toResults || demo);
-  set("#pm-next span", toResults ? text("Итоги смены", "Shift summary")
+  set("#pm-next span", daily ? text("Итог дня", "Daily result") : toResults ? text("Итоги смены", "Shift summary")
     : demo ? text("Начать смену", "Start shift")
     : next.index === selected ? text("Перейти к ночи ", "Start night ") + pad(next.number)
     : text("Следующий инцидент", "Next incident"));
 }
 
 $("#pm-next").onclick = () => {
-  if (summaryPreview) {
-    location.hash = "results";
-    return;
-  }
-  if (run.phase === "done") {
-    const next = nextIncident();
-    if (!next) {
-      location.hash = "results";
-      return;
-    }
-    night = next.number;
-    updateLog();
-    select(next.index);
-  }
-  location.hash = "terminal";
+  if (daily) return navigate("daily");
+  if (summaryPreview) return navigate("results", selectedSlot(), {example: "summary"});
+  if (exampleId) return openSlot(selectedSlot());
+  const next = nextIncident();
+  if (!next) return navigate("results");
+  openSlot(resultSlots.find(slot => slot.index === next.index && slot.number === next.number));
 };
 
 $("#pm-compare").onclick = () => {

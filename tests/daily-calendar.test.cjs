@@ -1,0 +1,65 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {readFileSync} = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const file = path.join(__dirname, "../docs/assets/daily-calendar.js");
+const {day, next, assignment, stats} = vm.runInNewContext(readFileSync(file, "utf8") + "\ndailyCalendar", {}, {filename: file});
+
+test("the next UTC reset is strictly in the future, including leap day and New Year", () => {
+  for (const date of ["2026-01-01", "2028-02-29", "2028-03-01"]) {
+    const midnight = Date.parse(date + "T00:00:00Z");
+    assert.notEqual(day(midnight - 1), date);
+    assert.equal(day(midnight), date);
+    assert.equal(next(midnight - 1), midnight);
+    assert.equal(next(midnight), midnight + 86400000);
+  }
+  assert.equal(day(Date.parse("2026-01-01T03:30:00+04:00")), "2025-12-31");
+});
+
+test("every UTC block has all six incidents, with different services and command targets on adjacent days", () => {
+  const ids = ["checkout-1", "worker-1", "rollout-1", "checkout-2", "worker-2", "rollout-2"];
+  const targets = new Map(ids.map(id => [id, new Set()]));
+  let previous;
+  for (let block = -60; block < 180; block++) {
+    const cases = new Set();
+    for (let i = 0; i < 6; i++) {
+      const date = day(Date.UTC(2026, 0, 1 + block * 6 + i));
+      const {id, par} = assignment(date);
+      assert.ok(targets.has(id), date);
+      assert.notEqual(id.split("-")[0], previous?.id.split("-")[0], date);
+      assert.notEqual(par, previous?.par, date);
+      targets.get(id).add(par);
+      cases.add(id);
+      previous = {id, par};
+    }
+    assert.equal(cases.size, 6);
+  }
+  for (const values of targets.values()) assert.deepEqual(values, new Set([7, 8, 9, 10]));
+  assert.deepEqual({...assignment("2026-01-01")}, {id: "checkout-1", par: 7});
+  assert.deepEqual({...assignment("2026-12-19")}, {id: "rollout-2", par: 9});
+});
+
+test("unfinished today preserves yesterday's streak but a missed day breaks it", () => {
+  const dates = ["2027-01-01", "2026-12-30", "2026-12-31", "2027-01-03", "2027-01-04"];
+  assert.equal(stats("2027-01-04", dates).streak, 2);
+  const current = stats("2027-01-05", dates);
+  assert.equal(current.streak, 2);
+  assert.equal(current.best, 3);
+  assert.equal(current.total, 5);
+  assert.equal(stats("2027-01-06", dates).streak, 0);
+  assert.equal(stats("2027-01-06", dates).best, 3);
+  assert.equal(stats("2027-01-06", []).streak, 0);
+});
+
+test("the seven days ending today ignore duplicate, invalid and future entries", () => {
+  const data = ["2028-03-02", "2028-02-29", "2028-02-29", "2028-02-28",
+    "2028-02-30", "2028/02/27", "2028-13-19", "2028-03-01T00:00:00Z", null, {}, 0];
+  const {week, total, streak} = stats("2028-03-01", data);
+  assert.equal(total, 2);
+  assert.equal(streak, 2);
+  assert.deepEqual(Array.from(week, cell => cell.day),
+    ["2028-02-24", "2028-02-25", "2028-02-26", "2028-02-27", "2028-02-28", "2028-02-29", "2028-03-01"]);
+  assert.deepEqual(Array.from(week, cell => cell.done), [false, false, false, false, true, true, false]);
+});

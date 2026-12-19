@@ -1,9 +1,9 @@
 {
-  const pods = `NAME                        READY   STATUS    RESTARTS   AGE
-checkout-76d8f6cd9b-4rj7n   1/1     Running   0          4m
-checkout-76d8f6cd9b-b8x2q   1/1     Running   0          4m
-checkout-76d8f6cd9b-jv6kc   1/1     Running   0          4m
-gateway-67655894d9-w9f6p    1/1     Running   0          6d`;
+  const pods = `NAME                       READY  STATUS   RESTARTS   AGE
+checkout-76d8f6cd9b-4rj7n  1/1    Running  0          4m
+checkout-76d8f6cd9b-b8x2q  1/1    Running  0          4m
+checkout-76d8f6cd9b-jv6kc  1/1    Running  0          4m
+gateway-67655894d9-w9f6p   1/1    Running  0          6d`;
 
   const service = endpoints => `Name:              checkout
 Namespace:         shop
@@ -15,11 +15,11 @@ TargetPort:        8081/TCP
 Endpoints:         ${endpoints}
 Events:            <none>`;
 
-  const labels = app => `NAME                        READY   STATUS    RESTARTS   AGE   APP
-checkout-76d8f6cd9b-4rj7n   1/1     Running   0          4m    ${app}
-checkout-76d8f6cd9b-b8x2q   1/1     Running   0          4m    ${app}
-checkout-76d8f6cd9b-jv6kc   1/1     Running   0          4m    ${app}
-gateway-67655894d9-w9f6p    1/1     Running   0          6d    gateway`;
+  const labels = (app, all = false) => pods.split("\n").map((row, i) => {
+    if (!i) return row + (all ? "   LABELS" : "   APP");
+    const value = row.startsWith("gateway-") ? "gateway" : app;
+    return row + "    " + (all ? "app=" : "") + value;
+  }).join("\n");
 
   const startup = port => `Found 3 pods, using pod/checkout-76d8f6cd9b-4rj7n
 02:13:09 INFO connected to orders database
@@ -73,10 +73,11 @@ gateway-67655894d9-w9f6p    45m          119Mi`;
     nights: [
       {
         outputs: [pods, service("<none>"), labels("checkout"), startup(8081), gateway, usage],
+        allLabels: labels("checkout", true),
         evidence: [1, 2],
         hint: {
-          en: "Which pods does the Service select? Compare its selector with the APP column on the pods.",
-          ru: "Какие поды выбирает сервис? Сравни его селектор со столбцом APP в списке меток подов."
+          en: "Which pods does the Service select? Compare its selector with the app label on each pod.",
+          ru: "Какие поды выбирает сервис? Сравни его селектор с меткой app у каждого пода."
         },
         fix: 0,
         feedback: [
@@ -103,6 +104,7 @@ gateway-67655894d9-w9f6p    45m          119Mi`;
           pods, service("10.2.1.7:8081,10.2.2.8:8081,10.2.3.9:8081"),
           labels("checkout-api"), startup(8080), gateway, usage
         ],
+        allLabels: labels("checkout-api", true),
         evidence: [1, 3],
         hint: {
           en: "Compare the Service targetPort with the listening address in the checkout startup logs.",

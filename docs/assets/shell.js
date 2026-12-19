@@ -61,7 +61,7 @@ function diagnosticForms(pair, cmd) {
   if (["-o", "-L", "-l"].includes(key)) {
     const long = {"-o": "--output", "-L": "--label-columns", "-l": "--selector"};
     options = [key + value, ...values([key, long[key]], value)];
-    // The checkout snapshot exposes the app label as a dedicated column.
+    // Both formats reveal the same label and count as one check.
     if (pair.id === "checkout" && flag === "-L app") options.push("--show-labels", "--show-labels=true");
   }
   return targets.flatMap(target => options.flatMap(option => {
@@ -69,6 +69,11 @@ function diagnosticForms(pair, cmd) {
     if (target.includes(" ")) forms.push(verb + " " + target.replace(" ", " " + option + " "));
     return forms;
   }));
+}
+
+function diagnosticOutput(night, check, command) {
+  if (night.allLabels && command.includes("--show-labels")) return night.allLabels;
+  return night.outputs[check];
 }
 
 function lookupCommand(pair, raw) {
@@ -92,5 +97,6 @@ function completeCommand(pair, raw) {
   if (prefix === null) return [];
   return pair.commands
     .filter(({cmd}) => diagnosticForms(pair, cmd).some(form => form.startsWith(prefix)))
-    .map(({cmd}) => "kubectl " + cmd);
+    .map(({cmd}) => cmd === "get pods -L app" && prefix.includes("--show")
+      ? "kubectl get pods --show-labels" : "kubectl " + cmd);
 }

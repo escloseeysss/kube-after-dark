@@ -3,6 +3,9 @@
 @import "./terminal.css";
 @import "./postmortem.css";
 @import "./results.css";
+@import "./senior.css";
+@import "./monitoring.css";
+@import "./daily.css";
 @source "../docs/index.html";
 
 @font-face {
@@ -46,8 +49,10 @@
     --rail: 35%;
     --pad: clamp(1.75rem, 3.15vw, 4rem);
     --muted: #a1a1aa;
+    --settle: cubic-bezier(.21,.81,.22,1);
   }
   body { overflow-x: clip }
+  body:has(#guide[open]) { overflow: hidden }
   button, a { cursor: pointer; touch-action: manipulation }
   :focus-visible { outline: 2px solid var(--color-paper); outline-offset: 4px }
   ::selection { background: var(--color-paper); color: var(--color-ink) }
@@ -96,8 +101,37 @@
   .navbar, .switch-head, .brief { padding-inline: var(--pad) }
   .wordmark { font-size: clamp(1.125rem, 1.55vw, 1.625rem); letter-spacing: -.045em }
   .wordmark img { width: 1.65em; height: auto }
+  .shift-link {
+    position: absolute;
+    left: calc(var(--rail) + var(--inset, clamp(1.5rem,2.6vw,3rem)));
+    display: flex;
+    gap: .8rem;
+    min-height: 44px;
+    align-items: center;
+    color: var(--muted);
+  }
+  .shift-link .shift-tally { color: #d4d4d8; letter-spacing: .02em }
+  .shift-bars { display: flex; gap: 3px }
+  .shift-bars i { height: 12px; width: 4px; background: #46464d }
+  .shift-bars .closed { background: var(--color-paper) }
+  .shift-bars .working { background: var(--color-signal) }
   .navbar nav { gap: clamp(1.5rem, 3.1vw, 3.5rem) }
   .nav-link { min-height: 44px; font-size: .9rem; color: #d4d4d8; font-weight: 600 }
+  .nav-link span, .langs button { position: relative }
+  .nav-link span::after, .langs [aria-pressed=true]::before {
+    content: "";
+    position: absolute;
+    height: 1px;
+    background: currentColor;
+    inset: auto 0 -4px;
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  .langs [aria-pressed=true]::before {
+    inset: auto .16rem 8px;
+    background: var(--color-signal);
+    transform: scaleX(1);
+  }
   .help-icon { display: none }
   .langs { gap: .46rem; color: var(--color-steel); font-size: .8125rem; line-height: 1 }
   .langs button { min-height: 44px; padding: 0 .16rem; color: #92929c }
@@ -152,6 +186,7 @@
     background-position: -.5px -.5px;
   }
   .terrain {
+    touch-action: pan-y pinch-zoom;
     --peak-x: 55.1%;
     --peak-y: 15.54%;
     top: 50%;
@@ -163,6 +198,16 @@
   .probe::before, .probe::after { content: ""; position: absolute; background: rgba(244,244,245,.16) }
   .probe::before { height: 1px; width: 100%; top: var(--y) }
   .probe::after { width: 1px; height: 100%; left: var(--x) }
+  .probe i {
+    position: absolute;
+    top: var(--y);
+    left: var(--x);
+    translate: -50% -50%;
+    width: 16px;
+    height: 16px;
+    border: 1px solid #f4f4f58c;
+    outline: 1px solid #09090b50;
+  }
   .terrain img {
     position: absolute;
     width: 100%;
@@ -176,6 +221,38 @@
   .signal-dot { width: 7px; height: 7px }
   .coords, .lower { color: #898993 }
   .coords b, #namespace { font-weight: 400; color: #b7b7bf }
+  .replay {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    pointer-events: auto;
+    color: #b9b9c1;
+  }
+  #play-signal { display: grid; place-items: center; width: 44px; height: 44px }
+  #play-signal:not(.playing) path:last-child, #play-signal.playing path:first-child { display: none }
+  #play-signal.playing, #play-signal:hover { color: var(--color-signal) }
+  .sample-strip {
+    width: clamp(7rem, 10vw, 12rem);
+    height: 44px;
+    display: grid;
+    position: relative;
+    align-content: center;
+  }
+  .sample-bars { display: flex; justify-content: space-between; align-items: end }
+  .sample-bars i { display: block; width: 2px; background: #9e9ea8 }
+  .sample-bars i.future { opacity: .38 }
+  .sample-bars i.current { background: var(--color-signal); transform: scaleY(1.25); transform-origin: bottom }
+  #signal-seek {
+    position: absolute;
+    inset: 0 -7px;
+    width: calc(100% + 14px);
+    height: 100%;
+    opacity: 0;
+    cursor: ew-resize;
+  }
+  .sample-strip:has(:focus-visible) { outline: 1px solid var(--color-paper); outline-offset: 3px }
   .calibration {
     right: 0;
     top: 18%;
@@ -265,19 +342,62 @@
   .case[aria-pressed="true"]::before { transform: scaleX(1) }
   .guide { border: 1px solid #ffffff30; max-width: min(90vw,29rem); padding: 1.7rem }
   .guide::backdrop { background: rgb(0 0 0 / .78) }
+  #guide {
+    width: min(92vw,34rem);
+    max-width: none;
+    max-height: 92dvh;
+    padding: clamp(1.2rem,3vw,2rem);
+    overscroll-behavior: contain;
+    border-top-color: #ffffff70;
+  }
+  #guide form { margin-bottom: 1rem }
+  #guide-title { font-size: clamp(1.6rem,3vw,2.3rem); letter-spacing: -.05em }
   .guide ol { counter-reset: steps }
-  .guide li { counter-increment: steps; display: flex; gap: 1.125rem; color: #c0c0c7; line-height: 1.6 }
-  .guide li::before { content: "0" counter(steps); font-family: var(--font-mono); color: var(--color-steel) }
+  .guide li {
+    counter-increment: steps;
+    display: flex;
+    gap: 1.25rem;
+    color: #d4d4db;
+    font-size: clamp(.91rem,1.1vw,1rem);
+    line-height: 1.55;
+    border-top: var(--line);
+    padding-block: 1rem;
+  }
+  .guide li::before { content: "0" counter(steps); font: .8rem/1.8 var(--font-mono); color: var(--muted) }
+  #save-notice { border-top: var(--line); padding-top: 1rem; color: #aaaab3; line-height: 1.55; font-size: .83rem }
 
   @media (hover:hover) {
     .terrain { cursor: crosshair }
     .terrain.tracking .probe { opacity: 1 }
-    .nav-link:hover, .langs button:hover, .case:hover { color: var(--color-paper) }
+    .nav-link:hover, .langs button:hover, .case:hover, .shift-link:hover { color: var(--color-paper) }
+    .nav-link:hover span::after { transform: scaleX(1) }
+    .shift-link:hover .shift-bars i:not(.working) { background: #cbcbcf }
     .nav-link:hover svg { transform: translate(2px,-2px) }
     .arrows button:hover, .guide button:hover { background: var(--color-paper); color: var(--color-ink) }
-    .cta:hover::after { opacity: .55 }
+    .cta:hover::after { opacity: .55; transform: scale(1) }
   }
   @media (prefers-reduced-motion: no-preference) {
+    .brief .eyebrow, #title, #summary, .launch, .upper, .lower { animation: settle .48s var(--settle) backwards }
+    #title { animation-delay: .05s }
+    #summary, .lower { animation-delay: .105s }
+    .launch { animation-delay: .15s }
+    .leader path { stroke-dasharray: 1; animation: draw-leader .4s .18s var(--settle) backwards }
+    .reading { animation: reveal-label .3s .36s var(--settle) backwards }
+    .wordmark img, .nav-link span::after, .shift-bars i, .arrows svg, .sample-bars i, #play-signal {
+      transition: transform .26s var(--settle), background-color .18s, color .18s, opacity .15s;
+    }
+    .wordmark:hover img { transform: translateY(-2px) }
+    .arrows button:first-child:hover svg { transform: translateX(-3px) }
+    .arrows button:last-child:hover svg { transform: translateX(3px) }
+    .arrows button:active svg, #play-signal:active { transform: scale(.87) }
+    .shift-link:hover .shift-bars i:nth-child(2n) { transform: scaleY(1.45) }
+    .langs [aria-pressed=true]::before { animation: extend .22s var(--settle) }
+    .cta:not(:hover)::after { transform: scale(.94,.82) }
+    #guide[open], #guide[open] li { animation: settle .28s var(--settle) backwards }
+    #guide[open] li:nth-child(2) { animation-delay: .04s }
+    #guide[open] li:nth-child(3) { animation-delay: .08s }
+    #guide[open] li:nth-child(4) { animation-delay: .12s }
+    dialog[open]::backdrop { animation: reveal-label .2s ease-out }
     .cta, .arrows button, .nav-link svg, .cta::after, .case, .case::before { transition: transform .18s ease-out, color .18s, background-color .18s, opacity .18s }
     .cta:active, .arrows button:active { transform: scale(.97) }
     .terrain img { transition: opacity .5s ease-out }
@@ -287,11 +407,16 @@
     .plumb { animation: scan 3s linear infinite }
     .marker { transition: left .5s cubic-bezier(.25,.9,.25,1), top .5s ease-out }
   }
+  @keyframes settle { from { opacity: 0; translate: 0 .66rem } }
+  @keyframes draw-leader { from { stroke-dashoffset: 1 } }
+  @keyframes reveal-label { from { opacity: 0 } }
+  @keyframes extend { from { transform: scaleX(0) } }
   @keyframes blink { 0%, 75%, 100% { opacity: 1 } 76%, 99% { opacity: .16 } }
   @keyframes acquire { 0%, 75%, 100% { transform: scale(1) } 83% { transform: scale(1.32) } }
   @keyframes scan { to { background-position: 0 18px } }
 
   @media (max-width: 67rem) {
+    .shift-link { display: none }
     :root { --pad: 1.65rem }
     .frame { width: 94% }
     .scenarios { gap: 1rem }
@@ -330,6 +455,10 @@
     .hint { display: none }
   }
   @media (max-width: 39.99rem) {
+    .replay { left: 48% }
+    .sample-strip { width: 5.35rem }
+    .coords > span { display: none }
+    .coords svg { width: 16px; height: 16px }
     .frame { width: calc(100% - 1.4rem); grid-template-rows: 3.8rem 1fr 4.6rem }
     .navbar { padding-inline: 1rem }
     .navbar nav { gap: clamp(.7rem,3.6vw,1.35rem) }
@@ -344,6 +473,7 @@
     .summary { font-size: .94rem; line-height: 1.55; margin-top: 1rem; max-width: 38ch }
     .launch { margin-top: 1.4rem; gap: 1rem }
     .cta { width: 58%; font-size: .95rem; padding-inline: 1rem; flex-shrink: 0 }
+    .launch .cta[data-progress] { min-width: 12.8rem; padding-inline: .85rem }
     .cta svg { width: 20px }
     .hint { margin: 0; font-size: .74rem; max-width: 14ch; line-height: 1.45 }
     .hint svg { display: none }
@@ -367,7 +497,7 @@
     .navbar { padding-inline: .7rem }
     .wordmark { font-size: .84rem }
     .navbar nav { gap: .65rem }
-    .nav-link:not(#help) svg, .hint { display: none }
+    .hint { display: none }
     .cta { width: 100% }
     #title { font-size: 10.9vw }
     .reading { gap: .2rem; font-size: .58rem }
