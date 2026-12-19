@@ -4,6 +4,8 @@
 
 [**▶ Play in English**](https://escloseeysss.github.io/kube-after-dark/) · [**Играть на русском**](https://escloseeysss.github.io/kube-after-dark/?lang=ru) · [Download for offline play](https://github.com/escloseeysss/kube-after-dark/archive/refs/heads/main.zip)
 
+[![Start the night shift in Kube After Dark. Checkout is returning HTTP 503 for every order.](assets/checkout.png)](https://escloseeysss.github.io/kube-after-dark/)
+
 Six Kubernetes incidents, three pairs of identical alerts. Use the simulated `kubectl` terminal to find two clues, choose a fix and verify recovery. Compare both nights and download your postmortem or shift report as Markdown.
 
 [Example postmortem](https://escloseeysss.github.io/kube-after-dark/?example=worker-2#postmortem) · [Example shift summary](https://escloseeysss.github.io/kube-after-dark/?example=summary#results) · [Suggest an incident pair](https://github.com/escloseeysss/kube-after-dark/issues/new?template=incident-pair.yml)
