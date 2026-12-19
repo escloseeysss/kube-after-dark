@@ -1,0 +1,26 @@
+name: Propose a pair of incidents
+description: One Kubernetes alert with two different root causes
+title: "[Incident pair] "
+body:
+  - type: markdown
+    attributes:
+      value: Use synthetic data. Leave out company names, production logs, private addresses and credentials.
+  - type: input
+    id: alert
+    attributes:
+      label: What does the pager say on both nights?
+      placeholder: A CronJob has missed its last two runs
+    validations:
+      required: true
+  - type: textarea
+    id: causes
+    attributes:
+      label: What goes wrong each night?
+      description: Explain why the fix from the first night would fail on the second.
+    validations:
+      required: true
+  - type: textarea
+    id: clues
+    attributes:
+      label: Which read-only checks tell the two failures apart?
+      description: Include a short example of the different output and a way to verify recovery.
