@@ -9,10 +9,11 @@ const tests = fileURLToPath(new URL(".", import.meta.url));
 const docs = join(tests, "../docs");
 const home = pathToFileURL(join(docs, "index.html")).href;
 // Published ticket numbers stay stable as new pairs join the journal.
-const tickets = ["checkout-1", "worker-1", "rollout-1", "checkout-2", "worker-2", "rollout-2", "ledger-1", "ledger-2"];
+import roster from "./roster.cjs";
+const {tickets, total, maximum} = roster;
 const cases = [];
-for (const name of ["checkout", "worker", "rollout", "ledger"]) {
-  const script = readFileSync(join(docs, "assets", "cases", name + ".js"), "utf8");
+for (const name of ["cases/checkout", "cases/worker", "cases/rollout", "cases/ledger", "community"]) {
+  const script = readFileSync(join(docs, "assets", name + ".js"), "utf8");
   vm.runInNewContext(script, {
     registerPair(pair) {
       for (const [index, night] of pair.nights.entries()) {
@@ -21,7 +22,7 @@ for (const name of ["checkout", "worker", "rollout", "ledger"]) {
     }
   });
 }
-assert.equal(cases.length, 8);
+assert.equal(cases.length, total);
 assert.deepEqual(new Set(cases.map(item => item.id)), new Set(tickets));
 
 async function play(browser, name, viewport) {
@@ -34,7 +35,7 @@ async function play(browser, name, viewport) {
   context.on("request", request => {
     if (!/^(file|data|blob):/.test(request.url())) errors.push(request.url());
   });
-  context.on("weberror", event => errors.push(event.error().message));
+  context.on("weberror", event => errors.push(event.error().stack || event.error().message));
   context.setDefaultTimeout(5000);
   const page = await context.newPage();
   const el = selector => page.locator(selector);
@@ -42,6 +43,12 @@ async function play(browser, name, viewport) {
   const section = (id, tab = page) => tab.waitForURL(url => url.hash.split("/")[0] === "#" + id);
   const lastOutput = () => el("#console-log pre").last().textContent();
   const journalAction = "#entries .event-body:not([hidden]) a.cta";
+
+  async function visibleAction(selector) {
+    const box = await el(selector).boundingBox();
+    assert.ok(box && box.y >= 0 && box.y + box.height <= page.viewportSize().height,
+      `${name} ${selector} should fit the viewport without scrolling`);
+  }
 
   async function checkLayout(stage) {
     const overflow = await page.evaluate(() => {
@@ -70,6 +77,7 @@ async function play(browser, name, viewport) {
     await click('#terminal a[href="#monitoring"]');
     await section("monitoring");
     await el("#grafana-view").waitFor();
+    assert.equal(await el("#monitor-service option").count(), cases.length / 2);
     assert.equal(await el("#grafana-view .monitor-panel").count(), 4);
     assert.equal((await el("#metric-value").innerText()).replace(/\s/g, ""), expected);
     await checkLayout("Grafana");
@@ -277,6 +285,7 @@ async function play(browser, name, viewport) {
       await el("#command").fill("");
     }
     if (mobile) {
+      if (index === 1) await page.setViewportSize({ width: 360, height: 640 });
       await click(`#quick-checks [data-check="${first}"]`);
     } else {
       const line = el("#command");
@@ -299,6 +308,7 @@ async function play(browser, name, viewport) {
     assert.equal(await lastOutput(), night.outputs[second]);
     assert.equal(await el("#clue-count").textContent(), "2/2");
     await checkLayout(id + " evidence");
+    if (mobile) await visibleAction("#choose-fix");
 
     await click("#choose-fix");
     const wrongIndex = (night.fix + 1) % pair.fixes.length;
@@ -310,12 +320,14 @@ async function play(browser, name, viewport) {
     await checkLayout(id + " feedback");
     await click(`#remedy [data-fix="${night.fix}"]`);
     await el("#remedy").waitFor({state: "hidden"});
+    if (mobile) await visibleAction("#verify-command");
     if (index === 1) {
+      if (mobile) await page.setViewportSize(viewport);
       await page.reload();
       assert.equal(await el("#dispatch-id").textContent(), "INC-004");
       assert.equal(await el("#clue-count").textContent(), "2/2");
       assert.ok(await el("#verify-command").isVisible());
-      assert.equal(await el("#result-count").textContent(), "1/8");
+      assert.equal(await el("#result-count").textContent(), "1/" + total);
       assert.equal(await el("#result-total").textContent(), "80");
     }
     assert.ok(await el("#postmortem").isHidden());
@@ -324,6 +336,7 @@ async function play(browser, name, viewport) {
     assert.equal(await lastOutput(), night.recovered);
     assert.equal(await el("#postmortem").getAttribute("data-shift"), id);
     assert.equal(await el("#pm-cause").textContent(), night.cause[lang]);
+    if (index === 0) await visibleAction("#pm-pair button");
     assert.equal(await el("#pm-docs").getAttribute("href"), night.docs);
     if (index === 0) await checkStar("#pm-star", "Поставить звезду на GitHub");
     else assert.ok(await el("#pm-star").isHidden());
@@ -347,7 +360,7 @@ async function play(browser, name, viewport) {
       await checkLayout(id + " comparison");
       await click("#remedy button[type=submit]");
     }
-    await click("#pm-next");
+    await click(index === 0 ? "#pm-pair button" : "#pm-next");
     if (index === 0) {
       await section("terminal");
       assert.equal(await el("#dispatch-id").textContent(), "INC-004");
@@ -364,8 +377,8 @@ async function play(browser, name, viewport) {
   }
   await section("results");
   await page.reload();
-  assert.equal(await el("#result-count").textContent(), "8/8");
-  assert.equal(await el("#result-total").textContent(), "640");
+  assert.equal(await el("#result-count").textContent(), total + "/" + total);
+  assert.equal(await el("#result-total").textContent(), String(80 * total));
   await checkLayout("summary");
   await checkStar("#result-star", "Star on GitHub");
   await openScorecard();
@@ -375,7 +388,7 @@ async function play(browser, name, viewport) {
   });
   assert.deepEqual(dimensions, [1200, 630]);
   const [png] = await Promise.all([page.waitForEvent("download"), click("#card-download")]);
-  assert.equal(png.suggestedFilename(), "kube-after-dark-640-en.png");
+  assert.equal(png.suggestedFilename(), "kube-after-dark-" + (80 * total) + "-en.png");
   assert.equal(await png.failure(), null);
   const bytes = readFileSync(await png.path());
   assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
@@ -405,7 +418,7 @@ async function play(browser, name, viewport) {
   }
 
   await changeMode("senior");
-  assert.equal(await el("#result-count").textContent(), "0/8");
+  assert.equal(await el("#result-count").textContent(), "0/" + total);
   assert.ok(await el("#result-star").isHidden());
   const settings = {
     "checkout-1": "service.selector.app=checkout", "checkout-2": "service.targetPort=8080",
@@ -417,6 +430,12 @@ async function play(browser, name, viewport) {
     checkout: "checkout_http_503_percent", worker: "invoice_queue_depth",
     rollout: "rates_fresh_quotes_percent", ledger: "ledger_db_errors_percent"
   };
+  for (const {id, pair, night} of cases) {
+    if (!pair.extra) continue;
+    const {key, desired} = pair.extra.settings[pair.nights.indexOf(night)];
+    settings[id] = key + "=" + desired;
+    signals[pair.id] = pair.id + "_failure_percent";
+  }
   const filters = {"checkout-2": "HTTP listening", "ledger-1": "NXDOMAIN", "ledger-2": "i/o timeout"};
   for (const [index, {pair, night, id}] of cases.entries()) {
     await click(`#results [data-result="${id}"]`);
@@ -474,7 +493,7 @@ async function play(browser, name, viewport) {
     const [first, second] = index % 2 ? [metric, cluster] : [cluster, metric];
     await submit(first);
     if (index < 2) await page.reload();
-    await openDashboard({checkout: "0%", worker: "12", rollout: "100%", ledger: "0%"}[pair.id]);
+    await openDashboard(pair.extra ? "0%" : {checkout: "0%", worker: "12", rollout: "100%", ledger: "0%"}[pair.id]);
     await page.reload();
     await el("#grafana-view").waitFor();
     assert.equal(await el("#monitor-verification").isVisible(), index % 2 === 0);
@@ -504,18 +523,18 @@ async function play(browser, name, viewport) {
     await section("results");
   }
   await page.reload();
-  assert.equal(await el("#result-count").textContent(), "8/8");
-  assert.equal(await el("#result-total").textContent(), "800");
+  assert.equal(await el("#result-count").textContent(), total + "/" + total);
+  assert.equal(await el("#result-total").textContent(), String(maximum));
   await checkLayout("senior summary");
   await checkStar("#result-star", "Star on GitHub");
-  assert.equal(await el("#result-hints").textContent(), "16");
+  assert.equal(await el("#result-hints").textContent(), String(2 * total));
   await openScorecard();
-  assert.match(await el("#card-download").getAttribute("download"), /^kube-after-dark-senior-800-/);
+  assert.match(await el("#card-download").getAttribute("download"), new RegExp("^kube-after-dark-senior-" + maximum + "-"));
   assert.equal(await el("#card-image").evaluate(async img => { await img.decode(); return img.naturalWidth; }), 1200);
   await click("#card-preview form button");
   await changeMode("practice");
-  assert.equal(await el("#result-count").textContent(), "8/8");
-  assert.equal(await el("#result-total").textContent(), "640");
+  assert.equal(await el("#result-count").textContent(), total + "/" + total);
+  assert.equal(await el("#result-total").textContent(), String(80 * total));
 
   await click("#results .result-nav a");
   await section("journal");
@@ -534,7 +553,7 @@ async function play(browser, name, viewport) {
   assert.equal(await el("html").getAttribute("lang"), "ru");
   assert.equal(await el("#dispatch-id").textContent(), "INC-005");
   assert.equal(await el("#active-ns").textContent(), "jobs");
-  assert.equal(await el("#result-count").textContent(), "0/8");
+  assert.equal(await el("#result-count").textContent(), "0/" + total);
   await checkLayout("legacy link");
   await click('#terminal [data-lang="en"]');
   const shared = page.url();
@@ -552,8 +571,8 @@ async function play(browser, name, viewport) {
   assert.ok(await reader.locator("#pm-star").isHidden());
   await reader.goto(home + "?example=summary#results");
   await reader.locator("#results").waitFor();
-  assert.equal(await reader.locator("#result-total").textContent(), "750");
-  assert.equal(await reader.locator("#result-maximum").textContent(), "800");
+  assert.equal(await reader.locator("#result-total").textContent(), String(maximum - 50));
+  assert.equal(await reader.locator("#result-maximum").textContent(), String(maximum));
   assert.ok(await reader.locator("#result-star").isHidden());
   await reader.close();
 
@@ -677,7 +696,7 @@ async function play(browser, name, viewport) {
   const initial = Number((await invitation()).searchParams.get("par"));
   await click("#friend-more");
   const invite = await invitation();
-  assert.equal(invite.origin + invite.pathname, "https://escloseeysss.github.io/kube-after-dark/");
+  assert.equal(invite.origin + invite.pathname, "https://escloseeysss.github.io/kube-after-dark/duel/");
   assert.deepEqual(Object.fromEntries(invite.searchParams), {
     mode: "friend", v: "1", case: "checkout-1", lang: locale,
     day: today.toISOString().slice(0, 10), par: String(initial + 1)
@@ -758,7 +777,7 @@ async function play(browser, name, viewport) {
   assert.ok(await el("#monitor-service").isDisabled());
   await click("#monitor-verify");
   await section("interview");
-  const bank = vm.runInNewContext(readFileSync(join(docs, "assets/interview-questions.js"), "utf8") + ";interviewQuestions");
+  const bank = vm.runInNewContext(readFileSync(join(docs, "assets/interview-questions.js"), "utf8") + ";interviewQuestions", {pairs: cases.filter(c => c.id.endsWith("-1")).map(c => c.pair)});
   for (const question of bank[task.id]) {
     assert.equal(await el("#interview-question").textContent(), question.prompt[locale]);
     assert.ok(await el("#postmortem").isHidden());
@@ -786,7 +805,7 @@ async function play(browser, name, viewport) {
   await checkLayout("return from interview");
   await context.close();
   assert.deepEqual(errors, []);
-  console.log(name + " passed all eight incidents in practice and senior modes plus Daily, Duel and Interview offline");
+  console.log(name + " passed all " + total + " incidents in practice and senior modes plus Daily, Duel and Interview offline");
 }
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });

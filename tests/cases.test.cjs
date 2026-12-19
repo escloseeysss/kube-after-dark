@@ -17,6 +17,9 @@ for (const filename of files) {
   assert.equal(pairs.length, count + 1, `${filename} must register one pair`);
 }
 
+const originalCount = pairs.length;
+vm.runInContext(fs.readFileSync(path.join(dir, "../community.js"), "utf8"), context);
+
 function text(value, field, max = Infinity) {
   assert.equal(typeof value, "string", field);
   assert.ok(value.trim(), `${field} is blank`);
@@ -45,7 +48,8 @@ function index(value, items, field) {
 test("case files register distinct pairs", () => {
   assert.ok(files.length, "No cases found");
   for (const pair of pairs) text(pair.id, "id");
-  assert.equal(new Set(pairs.map(pair => pair.id)).size, files.length);
+  assert.equal(originalCount, files.length);
+  assert.equal(new Set(pairs.map(pair => pair.id)).size, pairs.length);
 });
 
 for (const pair of pairs) {
@@ -69,7 +73,7 @@ for (const pair of pairs) {
     assert.equal(new Set(commands.map(c => c.cmd)).size, commands.length, "Duplicate command");
     for (const {cmd, label} of commands) {
       text(cmd, "cmd", 64);
-      assert.match(cmd, /^(?:(?:get|describe|logs|top|events|rollout (?:status|history)|auth can-i)\s|exec deploy\/ledger -- (?:pg_isready|nslookup postgres)$)/);
+      assert.match(cmd, /^(?:(?:get|describe|logs|top|events|rollout (?:status|history)|auth can-i)\s|exec deploy\/ledger -- (?:pg_isready|nslookup postgres)$|exec deploy\/[a-z0-9]+ -- probe$)/);
       assert.doesNotMatch(cmd, /[|;&\r\n]/);
       bilingual(label, cmd, 23);
     }
@@ -114,7 +118,8 @@ for (const pair of pairs) {
       bilingual(night.hint, "hint", 105);
       bilingual(night.cause, "cause", 200);
       bilingual(night.prevent, "prevent", 139);
-      assert.match(night.docs, /^https:\/\/kubernetes\.io\/docs\/\S+$/);
+      assert.equal(new URL(night.docs).protocol, "https:");
+      assert.match(new URL(night.docs).hostname, /^(?:kubernetes\.io|cert-manager\.io|argo-cd\.readthedocs\.io|prometheus\.io|developer\.hashicorp\.com)$/);
     });
   }
 }

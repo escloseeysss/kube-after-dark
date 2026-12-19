@@ -1,0 +1,90 @@
+id: tls
+namespace: edge
+ticket: 11
+time: 06:05
+severity: SEV1
+terrain: ledger
+tag: TLS
+title:
+  en: Expired Trust
+  ru: Сертификат истёк
+alert:
+  en: Mobile clients refuse the API certificate. The backend is healthy. Trace renewal and the certificate served at the edge.
+  ru: Мобильные клиенты отклоняют сертификат API. Бэкенд исправен. Проверь продление и сертификат на входе.
+metric:
+  en: TLS failures
+  ru: Ошибки TLS
+fail: api.example.test:443 verify=FAILED reason=expired
+pass: api.example.test:443 verify=OK days_left=89
+restored:
+  en: The public endpoint serves a valid certificate for another 89 days.
+  ru: На внешнем адресе сертификат действителен ещё 89 дней.
+scale:
+  en: Adding TLS monitors cannot change the certificate served by the ingress.
+  ru: Новые пробы TLS не заменят сертификат на входе.
+docs: https://cert-manager.io/docs/troubleshooting/acme/
+nights:
+  - cmd: describe challenge api
+    label:
+      en: ACME challenge
+      ru: Проверка ACME
+    healthy: "Type: HTTP-01\nState: valid\nDomain: api.example.test"
+    fault: "Type: HTTP-01\nState: pending\nReason: HTTP self-check returned 404\nIngress class: internal"
+    log: "acme path returned 404 on public edge, api-live expired"
+    signal: challenge_pending
+    key: solver.ingressClassName
+    broken: internal
+    desired: public
+    fix:
+      en: Route the HTTP-01 solver through the public class.
+      ru: Перевести HTTP-01 solver на публичный класс public.
+    clue:
+      en: The HTTP-01 self-check returned 404 via the internal class.
+      ru: Самопроверка HTTP-01 вернула 404 с классом internal.
+    impact:
+      en: The public ACME path was missing. api-live expired.
+      ru: Путь ACME снаружи недоступен. Срок api-live истёк.
+    headline:
+      en: ACME validation failed
+      ru: Ошибка проверки ACME
+    cause:
+      en: The solver used an internal ingress for a public name.
+      ru: Для публичного домена выбрали внутренний ingress.
+    prevent:
+      en: Probe the HTTP-01 path externally and alert well before certificate expiry.
+      ru: Проверяй HTTP-01 извне и предупреждай об истечении сертификата заранее.
+    hint:
+      en: Compare the challenge class with the public probe in the logs.
+      ru: Сопоставь класс проверки ACME с внешней пробой в логах.
+  - cmd: describe ingress api
+    label:
+      en: Ingress TLS
+      ru: TLS на входе
+    healthy: "Name: api\nIngress Class: public\nTLS: api-live terminates api.example.test"
+    fault: "Name: api\nIngress Class: public\nTLS: api-old terminates api.example.test"
+    log: "api-old serial=11 expired, api-live serial=42 valid"
+    signal: stale_secret
+    key: ingress.secretName
+    broken: api-old
+    desired: api-live
+    fix:
+      en: Bind the ingress to the renewed api-live Secret.
+      ru: Подключить к ingress обновлённый Secret api-live.
+    clue:
+      en: Ingress still referenced api-old.
+      ru: В ingress осталась ссылка на api-old.
+    impact:
+      en: The endpoint served serial 11. The renewed Secret holds serial 42.
+      ru: "На входе серийный номер 11, у нового сертификата 42."
+    headline:
+      en: Stale ingress reference
+      ru: Устаревшая ссылка в ingress
+    cause:
+      en: "Renewal worked, but the ingress served an older Secret."
+      ru: "Продление прошло, но ingress отдавал старый Secret."
+    prevent:
+      en: Compare the served serial with the renewed Secret after every rotation.
+      ru: После ротации сверяй серийный номер на входе с новым Secret.
+    hint:
+      en: Follow the TLS reference from ingress to the serial in the logs.
+      ru: Сопоставь ссылку TLS в ingress с серийным номером в логе.

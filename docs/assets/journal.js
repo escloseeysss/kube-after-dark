@@ -6,6 +6,11 @@ function sampleReading({samples, value}, index) {
   return samples[index] + unit;
 }
 
+function plotPoints(samples) {
+  const peak = Math.max(1, ...samples);
+  return samples.map((n, i) => [i * 115 / (samples.length - 1), 26 - 24 * n / peak].join(",")).join(" ");
+}
+
 function showSample(entry, scene, index) {
   const { samples, measure } = scene;
   const total = samples.length;
@@ -14,7 +19,7 @@ function showSample(entry, scene, index) {
   const position = text("Замер ", "Sample ") + pad(index + 1) + " / " + total;
   const cursor = entry.querySelector(".sample");
   cursor.style.left = (100 * index / (total - 1)) + "%";
-  cursor.style.setProperty("--level", (100 * (26 - 24 * number / Math.max(...samples)) / 28) + "%");
+  cursor.style.setProperty("--level", (100 * (26 - 24 * number / Math.max(1, ...samples)) / 28) + "%");
   entry.querySelector(".sample-number").textContent = position;
   entry.querySelector(".reading-value").textContent = reading;
   const input = entry.querySelector("input[type=range]");
@@ -58,10 +63,9 @@ const entries = incidents.map((scene, i) => {
   item.querySelector(".ns").textContent = "NS / " + scene.ns;
 
   // Both traces share the 24 simulated samples recorded before the page.
-  const peak = Math.max(...scene.samples);
-  const points = scene.samples.map((n, ix) => [ix * 115 / (scene.samples.length - 1), 26 - 24 * n / peak].join(","));
-  item.querySelectorAll("polyline").forEach(line => line.setAttribute("points", points.join(" ")));
-  item.querySelector(".plot-area").setAttribute("points", "0,28 " + points.join(" ") + " 115,28");
+  const points = plotPoints(scene.samples);
+  item.querySelectorAll("polyline").forEach(line => line.setAttribute("points", points));
+  item.querySelector(".plot-area").setAttribute("points", "0,28 " + points + " 115,28");
   const slider = item.querySelector("input[type=range]");
   slider.max = scene.samples.length;
   slider.value = slider.max;
@@ -128,17 +132,33 @@ function updateShiftLink() {
 
 function updateActions() {
   updateShiftLink();
+  const start = $("#start");
+  const lastReview = $("#last-review");
+  lastReview.hidden = true;
+  start.onclick = null;
   if (challenge) return;
   const review = text("Открыть разбор", "Open postmortem");
   const resume = text("Продолжить", "Resume");
   const done = run.phase === "done";
   const active = [...sessions.values()].some(hasActivity);
-  const start = $("#start");
+  const nextNight = slotById(run.pair.id + "-2");
+  const continuing = done && night === 1 && sessions.get(nextNight.id)?.phase !== "done"
+    && ![...sessions.values()].some(shift => shift.phase !== "done" && hasActivity(shift));
+  const startSecond = text("Начать ночь 02", "Start night 02");
   start.toggleAttribute("data-progress", active);
-  start.href = done ? "#postmortem" : "#terminal";
-  start.querySelector("span").textContent = done ? review
-    : active ? text("Продолжить смену", "Resume shift")
-    : night === 2 ? text("Начать ночь 02", "Start night 02") : text("Начать смену", "Start shift");
+  start.href = continuing ? routeURL("terminal", nextNight, language) : done ? "#postmortem" : "#terminal";
+  start.querySelector("span").textContent = continuing ? startSecond : done ? review
+    : hasActivity(run) ? text("Продолжить смену", "Resume shift")
+    : night === 2 ? startSecond : text("Начать смену", "Start shift");
+  if (continuing) {
+    lastReview.hidden = false;
+    lastReview.textContent = text("Разбор ночи 01", "Night 01 report");
+    start.onclick = event => {
+      if (event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      openSlot(nextNight);
+    };
+  }
   for (const [i, entry] of entries.entries()) {
     const shift = sessions.get(incidents[i].id + "-" + night);
     const status = entry.querySelector(".event-status");

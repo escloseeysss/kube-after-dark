@@ -6,6 +6,7 @@ const {JSDOM} = require("jsdom");
 
 const read = file => readFileSync(path.join(__dirname, "..", "docs", file), "utf8");
 const html = read("index.html");
+const {tickets, community, total, maximum} = require("./roster.cjs");
 const compact = text => text.replace(/\s+/g, " ").trim();
 
 function load(t, url = "http://localhost/?lang=ru", storage = {}, now) {
@@ -409,7 +410,7 @@ test("evidence retains the typed aliases and their order, comparison requires tw
 
 function assertResults($, closed, score, hints = 0, misses = 0) {
   assert.equal($("#results").hidden, false);
-  assert.equal($("#result-count").textContent.replace(/\s/g, ""), closed + "/8");
+  assert.equal($("#result-count").textContent.replace(/\s/g, ""), closed + "/" + total);
   for (const [id, value] of Object.entries({total: score, hints, misses})) {
     assert.equal(parseInt($("#result-" + id).textContent, 10), value, id);
   }
@@ -419,7 +420,7 @@ test("only verified nights count, and the final score links back to each postmor
   const {$, pairs} = load(t, "http://localhost/#results");
   const {location} = $("#results").ownerDocument;
   assertResults($, 0, 0);
-  assert.equal($("#results").querySelectorAll("button[data-result]").length, 8);
+  assert.equal($("#results").querySelectorAll("button[data-result]").length, total);
   for (const pair of pairs) {
     for (const [index, problem] of pair.nights.entries()) {
       $(`[data-result="${pair.id}-${index + 1}"]`).click();
@@ -441,20 +442,20 @@ test("only verified nights count, and the final score links back to each postmor
   }
   $("#pm-next").click();
   assert.equal(location.hash, "#results");
-  assertResults($, 8, 750, 2, 1);
+  assertResults($, total, maximum - 50, 2, 1);
   $('#results [data-lang="en"]').click();
-  assertResults($, 8, 750, 2, 1);
+  assertResults($, total, maximum - 50, 2, 1);
   $('[data-result="checkout-1"]').click();
   assert.equal(location.hash, "#postmortem");
   assertReport($, pairs[0], pairs[0].nights[0], "en");
   $("#restart").click();
   $(".restart-confirm").click();
-  assertResults($, 7, 685, 1, 0);
+  assertResults($, total - 1, maximum - 115, 1, 0);
 });
 
-test("starting a real shift from example results leaves all eight nights unsolved", t => {
+test("starting a real shift from example results leaves all nights unsolved", t => {
   const {$} = load(t, "http://localhost/?example=summary#results");
-  assertResults($, 8, 750, 2, 1);
+  assertResults($, total, maximum - 50, 2, 1);
   $("#result-continue").click();
   assert.equal($("#terminal").ownerDocument.location.search, "?case=checkout-1");
   assert.equal($("#terminal").ownerDocument.location.hash, "#terminal");
@@ -476,7 +477,7 @@ test("partial summary resumes pending verification and excludes unsolved causes 
   const md = decodeURIComponent($("#result-file").href.split(",")[1]);
   assert.ok(md.includes(pairs[0].nights[0].cause.ru));
   assert.ok(!md.includes(pairs[1].nights[0].cause.ru));
-  assert.match(md, /100\/800/);
+  assert.match(md, new RegExp("100/" + maximum));
   $('[data-result="checkout-1"]').click();
   $("#result-continue").click();
   assert.equal($("#active-ns").textContent, "jobs");
@@ -499,7 +500,7 @@ test("full reset asks first, then clears reports and opens the first incident", 
   $("#result-continue").click();
   assert.ok($("#remedy").open);
   $("#remedy").close();
-  assertResults($, 8, 800);
+  assertResults($, total, maximum);
   $("#result-continue").click();
   $(".restart-confirm").click();
   assertResults($, 0, 0);
@@ -512,7 +513,7 @@ test("copy fallback provides a public challenge link, no answers or local URL", 
   const {$} = load(t, "http://localhost/?example=summary#results");
   await $("#result-copy").onclick();
   const message = $(".result-manual").value;
-  assert.match(message, /750\/800/);
+  assert.match(message, new RegExp((maximum - 50) + "/" + maximum));
   assert.match(message, /github\.io\/kube-after-dark\/.*#checkout-1/);
   assert.doesNotMatch(message, /localhost|targetPort|startupProbe/);
 });
@@ -533,7 +534,7 @@ test("sharing a shift preserves the selected incident, night, mode and language"
 });
 
 test("public drill links reach the right night in both languages", t => {
-  for (const [id, ns] of [["checkout", "shop"], ["worker", "jobs"], ["rollout", "billing"], ["ledger", "payments"]]) {
+  for (const [id, ns] of [["checkout", "shop"], ["worker", "jobs"], ["rollout", "billing"], ["ledger", "payments"], ...community.map(p => [p.id, p.namespace])]) {
     for (const night of [1, 2]) {
       const lang = night === 1 ? "en" : "ru";
       const query = lang === "en" ? "" : "?lang=ru";
@@ -561,7 +562,7 @@ test("stored best scores do not add points to a new shift", t => {
   assertResults($, 1, 85, 1);
   assert.equal(localStorage.getItem("kad:checkout-1"), "100");
   $("#score-info").click();
-  assert.match($("#remedy").textContent, /100\/800/);
+  assert.match($("#remedy").textContent, new RegExp("100/" + maximum));
 });
 
 test("get pods works from either namespace and stays out of the numbered checks", t => {
@@ -604,6 +605,57 @@ function solveCheckout(app, verify = true) {
   if (verify) app.$("#verify-command").click();
 }
 
+test("practice accepts --tail=5 with the complete proof and keeps earlier observations on reload", t => {
+  const app = load(t);
+  solveCheckout(app, false);
+  app.submit("k logs deploy/gateway --tail=2");
+  assert.equal(app.$("#terminal").dataset.phase, "verify");
+  const storage = app.snapshot();
+  const key = "kad:shift:v1:checkout-1";
+  const data = JSON.parse(storage[key]);
+  const command = "kubectl -n shop logs deploy/gateway --tail=5";
+  data.log.push({command, after: true});
+  storage[key] = JSON.stringify(data);
+  const pending = load(t, app.window.location.href, storage);
+  assert.equal(pending.$("#terminal").dataset.phase, "verify");
+  pending.submit(command);
+  assert.equal(pending.window.location.hash, "#postmortem");
+  const restored = pending.reopen();
+  assert.equal(restored.$("#terminal").dataset.phase, "done");
+  assert.equal(restored.$("#pm-check code").textContent, command);
+  assert.equal(restored.$("#pm-save").href, pending.$("#pm-save").href);
+});
+
+test("the report compares the alert with recovery and offers night two on both entry points", t => {
+  const app = load(t);
+  solveCheckout(app);
+  const {$} = app;
+  assert.equal($(".pm-plot .reading-value").textContent, "0%");
+  assert.equal($("#pm-alert strong").textContent, "100%");
+  assert.equal($("#pm-recovery strong").textContent, "0%");
+  $("#pm-alert").click();
+  assert.equal($(".pm-plot .reading-value").textContent, "100%");
+  assert.equal($("#pm-sample-time").textContent, "02:17 UTC");
+  $('#postmortem [data-lang="en"]').click();
+  assert.equal($("#pm-alert span").textContent, "At alert");
+  assert.equal($("#pm-alert").getAttribute("aria-pressed"), "true");
+  $("#pm-recovery").click();
+  assert.equal($("#pm-sample-time").textContent, "02:18 UTC");
+  assert.equal($(".pm-plot .reading-value").textContent, "0%");
+  assert.equal($("#pm-pair").hidden, false);
+  $("#pm-pair button").click();
+  assert.equal($("#dispatch-id").textContent, "INC-004");
+  const landing = app.reopen("http://localhost/?lang=ru");
+  assert.equal(landing.$("#last-review").hidden, false);
+  assert.equal(landing.$("#start span").textContent, "Начать ночь 02");
+  landing.$("#last-review").click();
+  assert.equal(landing.window.location.hash, "#postmortem");
+  landing.$("#start").click();
+  assert.equal(landing.window.location.hash, "#terminal");
+  assert.equal(landing.$("#dispatch-id").textContent, "INC-004");
+  assert.equal(landing.$("#last-review").hidden, true);
+});
+
 test("reload retains accepted commands, hints, wrong choices, verification and the exact report", t => {
   const first = load(t);
   first.$("#start").click();
@@ -638,7 +690,8 @@ test("reload retains accepted commands, hints, wrong choices, verification and t
   assertResults(done.$, 1, 65, 1, 1);
   assert.equal(done.$("#pm-save").href, pending.$("#pm-save").href);
   assert.match(done.$("#pm-evidence pre").textContent, /LABELS/);
-  assert.equal(done.$("#start").hash, "#postmortem");
+  assert.equal(done.$("#last-review").hash, "#postmortem");
+  assert.equal(done.$("#start").hash, "#terminal");
   assert.equal(done.$(".event-body a.cta").hash, "#postmortem");
   assert.match(done.$(".event-status").textContent, /65\/100/);
   done.$("#pm-journal, .pm-journal").click();
@@ -699,7 +752,7 @@ test("examples are read-only even with a completed case and a pending real verif
   app.$('[data-fix="1"]').click();
   const before = app.snapshot();
   const demo = app.reopen("http://localhost/?example=summary#results");
-  assertResults(demo.$, 8, 750, 2, 1);
+  assertResults(demo.$, total, maximum - 50, 2, 1);
   demo.$('[data-result="checkout-1"]').click();
   assert.equal(demo.$("#pm-state").textContent, "Example");
   demo.$("#pm-next").click();
@@ -765,12 +818,14 @@ test("another tab can finish and reset an incident without leaving stale control
   assertResults($, 1, 100);
   assert.ok(!$("#remedy").open);
   assert.ok($("#command-form").hidden);
-  $("#start").click();
+  assert.equal($("#last-review").hidden, false);
+  $("#last-review").click();
   assert.equal(window.location.hash, "#postmortem");
   first.$("#restart").click();
   first.$(".restart-confirm").click();
   share();
   assert.equal(window.location.hash, "#terminal");
+  assert.equal($("#last-review").hidden, true);
   assertResults($, 0, 0);
   assert.equal($("#terminal").dataset.phase, "inspect");
   assert.equal($("#postmortem").hidden, true);
@@ -878,7 +933,7 @@ test("clearing and reloading retain the order of discoveries and the shift tally
   app.$('[data-fix="0"]').click();
   app.$("#verify-command").click();
   const {$} = app.reopen();
-  assert.equal($(".shift-tally").textContent, "01 / 08");
+  assert.equal($(".shift-tally").textContent, "01 / " + total);
   assert.equal($(".shift-bars i").className, "closed");
   const selected = () => $('.pm-moment[aria-hidden="false"] code').textContent;
   $('#pm-track input[value="1"]').click();
@@ -887,7 +942,7 @@ test("clearing and reloading retain the order of discoveries and the shift tally
   assert.equal(selected(), "k describe svc checkout");
   $('#pm-track input[value="2"]').click();
   assert.equal(selected(), "k get po --show-labels");
-  assert.equal($(".shift-link").getAttribute("aria-label"), "Shift summary. Resolved 1/8");
+  assert.equal($(".shift-link").getAttribute("aria-label"), "Shift summary. Resolved 1/" + total);
 });
 
 const seniorURL = "http://localhost/?lang=ru&mode=senior#checkout-1";
@@ -972,7 +1027,7 @@ test("switching modes, resets and shared URLs isolate the two shifts on the same
   app.$("#start").click();
   solveCheckout(app);
   app.$('[data-mode="senior"]').click();
-  assert.equal(app.$("#result-count").textContent, "0/8");
+  assert.equal(app.$("#result-count").textContent, "0/" + total);
   assert.equal(app.$("#postmortem").hidden, true);
   app.$("#start").click();
   app.submit("helm list");
@@ -981,9 +1036,10 @@ test("switching modes, resets and shared URLs isolate the two shifts on the same
   await Promise.resolve();
   assert.equal(app.$(".manual-copy").value, "https://escloseeysss.github.io/kube-after-dark/?lang=ru&mode=senior#checkout-1");
   app.$('[data-mode="practice"]').click();
-  assert.equal(app.$("#result-count").textContent, "1/8");
+  assert.equal(app.$("#result-count").textContent, "1/" + total);
   assert.ok(!app.window.location.search.includes("mode="));
-  assert.equal(app.$("#start").hash, "#postmortem");
+  assert.equal(app.$("#last-review").hash, "#postmortem");
+  assert.equal(app.$("#start").hash, "#terminal");
   app.$('[data-mode="senior"]').click();
   assert.match(app.$("#console-log").textContent, /app=checkout-api/);
   app.$("#restart").click();
@@ -1039,9 +1095,9 @@ test("daily ignores case overrides and keeps command usage and progress separate
   $('[data-mode="senior"]').click();
   assert.equal($("#results").hidden, false);
   assert.equal($("#restart").hidden, false);
-  assert.equal($("#result-count").textContent, "0/8");
+  assert.equal($("#result-count").textContent, "0/" + total);
   assert.equal($(".shift-link").hash, "#results");
-  assert.equal($(".shift-bars").childElementCount, 8);
+  assert.equal($(".shift-bars").childElementCount, total);
   assert.match($("#console-tip").textContent, /0\/2/);
   submit("helm list");
   $('[data-mode="practice"]').click();
@@ -1201,6 +1257,36 @@ test("the expanded Daily calendar rolls into both Ledger nights and preserves le
   next.$("#pm-next").click();
   assert.equal(next.$("#daily-score").textContent, "100");
   assert.equal(next.$("#daily-total").textContent, "02");
+});
+
+test("v3 opens report-1 at UTC midnight and isolates same-day v2 progress", async t => {
+  let now = Date.parse("2026-12-27T23:59:59Z");
+  const app = load(t, dailyURL, {}, () => now);
+  assert.equal(app.$("#dispatch-id").textContent, "INC-006");
+  now += 1000;
+  app.window.dispatchEvent(new app.window.Event("pageshow"));
+  assert.equal(app.$("#dispatch-id").textContent, "INC-009");
+  assert.equal(app.$("#daily-par").textContent, "08");
+  app.submit("k describe cronjob export");
+  const date = dailyURL + "&day=2026-12-28";
+  const legacy = app.reopen(date + "&v=2#terminal");
+  assert.ok(legacy.window.document.body.classList.contains("daily-replay"));
+  assert.equal(legacy.$("#dispatch-id").textContent, "INC-004");
+  assert.equal(legacy.$("#daily-count").textContent, "00");
+  legacy.submit("helm list");
+  const live = legacy.reopen(date + "&v=3#terminal");
+  assert.ok(!live.window.document.body.classList.contains("daily-replay"));
+  assert.equal(live.$("#dispatch-id").textContent, "INC-009");
+  assert.equal(live.$("#daily-count").textContent, "01");
+  assert.match(live.$("#console-tip").textContent, /1\/2/);
+  for (const cmd of ["k logs deploy/report", "helm upgrade report ./chart --reuse-values --set cron.suspend=false",
+    "k exec deploy/report -- probe", "metrics"]) live.submit(cmd);
+  live.$("#pm-next").click();
+  assert.equal(live.$("#daily-score").textContent, "100");
+  let copied;
+  live.window.navigator.clipboard = {writeText: async value => { copied = value; }};
+  await live.$("#daily-copy").onclick();
+  assert.equal(new URL(copied.split("\n").at(-1)).search, "?lang=ru&mode=daily&day=2026-12-28&v=3");
 });
 
 test("Ledger postmortems distinguish failed DNS from blocked TCP, with a localized recovery view", t => {
@@ -1393,7 +1479,7 @@ test("a friend invite selects any night, bounds the target, and copies only the 
   $('[data-mode="friend"]').click();
   $("#friend-invite").click();
   assert.equal($("#friend-case").value, "worker-2");
-  assert.equal($("#friend-case").options.length, 8);
+  assert.equal($("#friend-case").options.length, total);
   $("#friend-case").value = "rollout-1";
   $("#friend-case").dispatchEvent(new window.Event("change"));
   for (let i = 0; i < 20; i++) $("#friend-less").click();
@@ -1406,11 +1492,11 @@ test("a friend invite selects any night, bounds the target, and copies only the 
   let copied;
   window.navigator.clipboard = {writeText: async value => { copied = value; }};
   await $("#friend-copy").onclick();
-  assert.equal(copied, duelURL.replace("checkout-1", "rollout-1").replace("par=8&lang=ru", "par=20&lang=ru"));
+  assert.equal(copied, duelURL.replace("/?mode", "/duel/?mode").replace("checkout-1", "rollout-1").replace("par=8&lang=ru", "par=20&lang=ru"));
   $("#friend-play").click();
   assert.equal($("#dispatch-id").textContent, "INC-003");
   assert.equal($("#daily-par").textContent, "20");
-  assert.equal(window.location.href, copied + "#terminal");
+  assert.equal(window.location.href, copied.replace("/duel/", "/") + "#terminal");
 });
 
 test("a scored friend match survives UTC rollover and language switches without using a Daily attempt", async t => {
@@ -1522,7 +1608,7 @@ test("an invalid friend link gives an explicit recovery path instead of silently
   assert.deepEqual(app.snapshot(), {});
   app.$(".restart-confirm").click();
   assert.equal(app.$("#friend-setup").open, true);
-  assert.equal(app.$("#friend-url").value, duelURL);
+  assert.equal(app.$("#friend-url").value, duelURL.replace("/?mode", "/duel/?mode"));
 });
 
 test("the Duel tab resumes the last played invitation, including on a fresh visit", t => {
@@ -1541,8 +1627,7 @@ const interviewURL = "http://localhost/?lang=ru&mode=interview";
 const interviewSave = "kad:interview:v1:run";
 
 function interviewTask(app) {
-  const readConstant = (file, name) => require("node:vm").runInNewContext(read("assets/" + file + ".js") + "\n;" + name);
-  const tickets = ["checkout-1", "worker-1", "rollout-1", "checkout-2", "worker-2", "rollout-2", "ledger-1", "ledger-2"];
+  const readConstant = (file, name) => require("node:vm").runInNewContext(read("assets/" + file + ".js") + "\n;" + name, {pairs: app.pairs});
   const id = tickets[Number(app.$("#dispatch-id").textContent.slice(4)) - 1];
   const [service, number] = id.split("-");
   const pair = app.pairs.find(item => item.id === service);

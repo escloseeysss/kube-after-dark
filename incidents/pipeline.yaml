@@ -1,0 +1,90 @@
+id: pipeline
+namespace: delivery
+ticket: 13
+time: 06:10
+severity: SEV2
+terrain: rollout
+tag: GitOps
+title:
+  en: Green Pipeline
+  ru: Зелёный пайплайн
+alert:
+  en: GitLab CI built release 42. Customers still see build 41. Trace the image from the promotion step into the Argo CD application.
+  ru: GitLab CI собрал релиз 42. Пользователи всё ещё видят сборку 41. Проследи путь образа до приложения в Argo CD.
+metric:
+  en: Stale responses
+  ru: Старая версия
+fail: GET /version expected=42 actual=41 stale=100/100
+pass: GET /version expected=42 actual=42 stale=0/100
+restored:
+  en: All 100 requests now return build 42.
+  ru: Все 100 запросов вернули сборку 42.
+scale:
+  en: More release monitors cannot change a Git revision.
+  ru: Реплики наблюдателя не меняют ревизию в Git.
+docs: https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/
+nights:
+  - cmd: logs job/promote
+    label:
+      en: Promotion job
+      ru: Шаг продвижения
+    healthy: "build=42 registry=OK\ncommitted env/prod/values.yaml tag=42 branch=main"
+    fault: "build=42 registry=OK\ncommitted env/stage/values.yaml tag=42 branch=main"
+    log: "prod manifest still at tag=41, stage advanced to 42"
+    signal: wrong_overlay
+    key: promotion.overlay
+    broken: stage
+    desired: prod
+    fix:
+      en: Promote build 42 into the prod overlay.
+      ru: Продвинуть сборку 42 в оверлей prod.
+    clue:
+      en: GitLab updated the stage values file.
+      ru: GitLab обновил файл значений stage.
+    impact:
+      en: The production manifest still contained tag 41.
+      ru: В манифесте продакшена остался тег 41.
+    headline:
+      en: Wrong promotion target
+      ru: Ошибка при выборе окружения
+    cause:
+      en: The promotion job wrote to the staging overlay.
+      ru: Задание продвижения записало тег в stage.
+    prevent:
+      en: Check the destination path and expected digest before merging a promotion.
+      ru: До слияния проверяй путь манифеста и ожидаемый digest.
+    hint:
+      en: Read the promotion job and compare its destination with the release monitor.
+      ru: Сверь путь из задания продвижения с логом наблюдателя.
+  - cmd: describe application storefront
+    label:
+      en: Argo CD source
+      ru: Источник Argo CD
+    healthy: "Path: env/prod\nTarget Revision: main\nSync Status: Synced"
+    fault: "Path: env/prod\nTarget Revision: release-41\nSync Status: Synced"
+    log: "storefront synced to release-41, main has tag=42"
+    signal: pinned_revision
+    key: storefront.targetRevision
+    broken: release-41
+    desired: main
+    fix:
+      en: Track main for storefront and sync the reviewed change.
+      ru: Вернуть storefront на main и применить проверенное изменение.
+    clue:
+      en: Argo CD watched release-41.
+      ru: Argo CD следил за release-41.
+    impact:
+      en: main had build 42 while the live app matched 41.
+      ru: "В main сборка 42, приложение синхронизировано с 41."
+    headline:
+      en: Synced to release-41
+      ru: Синхронизация с release-41
+    cause:
+      en: Argo CD stayed pinned to the previous release.
+      ru: Argo CD остался привязан к прошлому релизу.
+    prevent:
+      en: Check targetRevision and the served digest alongside Argo CD sync status.
+      ru: Вместе со статусом синхронизации проверяй targetRevision и digest запущенного образа.
+    hint:
+      en: Synced to what? Compare the source revision and monitor log.
+      ru: С чем именно синхронизировано приложение? Сверь ревизию с логом.

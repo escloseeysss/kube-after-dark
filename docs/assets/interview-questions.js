@@ -272,3 +272,32 @@ const interviewQuestions = {
     }
   ]
 };
+
+if (typeof pairs !== "undefined") {
+  for (const pair of pairs) if (pair.extra) {
+    pair.nights.forEach((night, i) => {
+      const other = pair.nights[1 - i];
+      const question = (prompt, answer, alternative, decoy, why, correct) => {
+        const options = [alternative, decoy];
+        options.splice(correct, 0, answer);
+        return {prompt, options, correct, why};
+      };
+      interviewQuestions[pair.id + "-" + (i + 1)] = [
+        question({
+          en: "Which observation isolates the cause of this alert even though the pods were Ready?",
+          ru: "Какое наблюдение указывает на причину алерта при готовых подах?"
+        }, night.report.evidence[i + 1], other.report.evidence[2 - i], {
+          en: "The Deployment scaled a ReplicaSet five minutes ago.",
+          ru: "Пять минут назад Deployment изменил размер ReplicaSet."
+        }, night.report.evidence[3], (pair.extra.ticket + i) % 3),
+        question({
+          en: "The probe passes again. Which safeguard addresses the failure you just reproduced?",
+          ru: "Проба снова проходит. Какая мера поможет предотвратить именно этот сбой?"
+        }, night.prevent, other.prevent, {
+          en: "Set a minimum of four replicas and spread them across zones.",
+          ru: "Задать минимум четыре реплики и распределить их между зонами."
+        }, night.cause, (pair.extra.ticket * 2 + 2 - i) % 3)
+      ];
+    });
+  }
+}

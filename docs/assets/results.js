@@ -29,6 +29,12 @@ function hasActivity(shift) {
     shift.history.some(cmd => !seniorHelp.test(cmd) && cmd !== "clear" && cmd !== "history"));
 }
 
+function winningSlot() {
+  const current = selectedSlot();
+  const completed = slot => sessions.get(slot.id)?.phase === "done";
+  return summaryPreview || completed(current) ? current : resultSlots.find(completed) || current;
+}
+
 function scoreSheet() {
   const source = summaryPreview || sessions;
   const items = resultSlots.map(slot => {
@@ -139,7 +145,10 @@ function renderResults() {
   put("#result-card span", text("Карточка смены", "Shift card"));
   file.hidden = !count;
   $("#result-copy").hidden = !count;
-  $("#result-invite").hidden = Boolean(summaryPreview || !count);
+  $("#result-victory").hidden = $("#result-invite").hidden = Boolean(summaryPreview || !count);
+  if (!$("#result-victory").hidden) {
+    put("#result-victory", text("Карточка победы", "Victory card") + " · " + winningSlot().ticket);
+  }
   if (count) {
     file.download = "kube-after-dark-" + (senior ? "senior-" : summaryPreview ? "example-" : "") + "shift-" + language + ".md";
     file.href = "data:text/markdown;charset=utf-8," + encodeURIComponent(shiftReport(sheet, state));
@@ -227,7 +236,8 @@ $("#result-continue").onclick = () => {
 let copyTimer;
 $("#result-copy").onclick = () => {
   const {points, count} = scoreSheet();
-  const url = drillURL();
+  const slot = winningSlot();
+  const url = drillURL(slot.scene, slot.number);
   const title = senior ? "Senior DevOps" : summaryPreview ? text("Пример смены", "Example shift") : text("Ночная смена", "Night shift");
   const message = "Kube After Dark · " + title + " · " + points + "/" + possible +
     "\n" + text("Закрыто инцидентов ", "Resolved incidents ") + count + "/" + resultSlots.length + "\n" + url;

@@ -5,7 +5,8 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const file = path.join(__dirname, "../docs/assets/daily-calendar.js");
-const {day, next, assignment, stats} = vm.runInNewContext(readFileSync(file, "utf8") + "\ndailyCalendar", {}, {filename: file});
+const calendar = readFileSync(file, "utf8") + "\ndailyCalendar";
+const {day, next, assignment, versionFor, stats} = vm.runInNewContext(calendar, {}, {filename: file});
 
 test("the next UTC reset is strictly in the future, including leap day and New Year", () => {
   for (const date of ["2026-01-01", "2028-02-29", "2028-03-01"]) {
@@ -41,7 +42,7 @@ test("legacy v1 links keep all six incidents, with different services and comman
   assert.deepEqual({...assignment("2026-12-19")}, {id: "rollout-2", par: 9});
 });
 
-test("the expanded schedule rotates eight incidents without repeating a service or target on adjacent days", () => {
+test("legacy v2 rotates eight incidents without repeating a service or target on adjacent days", () => {
   const ids = ["checkout", "worker", "rollout", "ledger"].flatMap(id => [id + "-1", id + "-2"]);
   const targets = new Map(ids.map(id => [id, new Set()]));
   let previous = assignment("2026-12-19");
@@ -49,7 +50,7 @@ test("the expanded schedule rotates eight incidents without repeating a service 
     const seen = new Set();
     for (let offset = 0; offset < 8; offset++) {
       const date = day(Date.UTC(2026, 11, 20 + 8 * block + offset));
-      const {id, par} = assignment(date);
+      const {id, par} = assignment(date, "2");
       assert.notEqual(id.split("-")[0], previous.id.split("-")[0], date);
       assert.notEqual(par, previous.par, date);
       targets.get(id).add(par);
@@ -61,6 +62,43 @@ test("the expanded schedule rotates eight incidents without repeating a service 
   for (const values of targets.values()) assert.deepEqual(values, new Set([7, 8, 9, 10]));
   assert.deepEqual({...assignment("2026-12-20")}, {id: "ledger-1", par: 8});
   assert.deepEqual({...assignment("2026-12-24")}, {id: "ledger-2", par: 8});
+  assert.deepEqual({...assignment("2026-12-28", "2")}, {id: "checkout-2", par: 10});
+});
+
+test("v3 covers all 20 incidents in each block with no adjacent service or target repeats", () => {
+  const services = ["checkout", "worker", "rollout", "ledger", "report", "tls", "pipeline", "disk", "pager", "access"];
+  const ids = services.flatMap(name => [name + "-1", name + "-2"]);
+  const targets = new Map(ids.map(id => [id, new Set()]));
+  let previous = assignment("2026-12-27");
+  assert.equal(versionFor("2026-12-27"), "2");
+  assert.equal(versionFor("2026-12-28"), "3");
+  assert.deepEqual({...assignment("2026-12-28")}, {id: "report-1", par: 8});
+  for (let block = 0; block < 125; block++) {
+    const seen = new Set();
+    for (let i = 0; i < ids.length; i++) {
+      const date = day(Date.UTC(2026, 11, 28 + ids.length * block + i));
+      const {id, par} = assignment(date);
+      assert.notEqual(id.split("-")[0], previous.id.split("-")[0], date);
+      assert.notEqual(par, previous.par, date);
+      targets.get(id).add(par);
+      seen.add(id);
+      previous = {id, par};
+    }
+    assert.deepEqual(seen, new Set(ids));
+  }
+  for (const targetsForId of targets.values()) assert.deepEqual(targetsForId, new Set([7, 8, 9, 10]));
+});
+
+test("at the v3 UTC reset, older links replay without allowing future or premature assignments", () => {
+  class Clock extends Date {
+    static now() { return Date.parse("2026-12-28T00:00:00Z"); }
+  }
+  const {sharedDay} = vm.runInNewContext(calendar, {Date: Clock}, {filename: file});
+  for (const version of ["1", "2", "3"]) assert.equal(sharedDay("2026-12-28", version), "2026-12-28");
+  assert.equal(sharedDay("2026-12-19", "2"), "");
+  assert.equal(sharedDay("2026-12-27", "3"), "");
+  assert.equal(sharedDay("2026-12-29", "3"), "");
+  assert.equal(sharedDay("2026-12-28", "4"), "");
 });
 
 test("unfinished today preserves yesterday's streak but a missed day breaks it", () => {

@@ -63,6 +63,40 @@ networkPolicy:
   }
 };
 
+function scenarioChart(pair) {
+  const {settings, order} = pair.extra;
+  const clock = delta => {
+    const date = new Date("2026-12-19T" + pair.time + ":00Z");
+    date.setUTCMinutes(date.getUTCMinutes() + delta);
+    return date.toISOString().slice(11, 16);
+  };
+  const values = index => settings.map(({key, desired, broken}, n) => [key, n === index ? broken : desired]);
+  const changes = [...values(-1).map(row => row.join("=")), "replicaCount=4"];
+  const keys = settings.map(({key}) => key).join(", ");
+  return {
+    name: pair.id, deployed: clock(-5), patched: clock(1),
+    changes: order.map(i => changes[i]),
+    baseline: index => [...values(index).map(row => row.join("=")), "replicaCount=2"],
+    policy: {
+      en: "Chart keys · " + keys + ", replicaCount (2 or 4). Compare revisions 16 and 17. The chart reconciles dependent resources.",
+      ru: "Ключи чарта · " + keys + ", replicaCount (2 или 4). Сравни ревизии 16 и 17. Чарт применяет изменения к зависимым ресурсам."
+    },
+    values: (index, revision) => {
+      const groups = new Map();
+      for (const [key, value] of values(revision === 17 ? index : -1)) {
+        const [section, field] = key.split(".");
+        if (!groups.has(section)) groups.set(section, []);
+        groups.get(section).push("  " + field + ": " + value);
+      }
+      return ["replicaCount: 2", ...Array.from(groups, ([key, rows]) => key + ":\n" + rows.join("\n"))].join("\n");
+    }
+  };
+}
+
+if (typeof pairs !== "undefined") {
+  for (const pair of pairs) if (pair.extra) releaseCharts[pair.id] = scenarioChart(pair);
+}
+
 function releasePolicy(pair) {
   return releaseCharts[pair.id].policy;
 }

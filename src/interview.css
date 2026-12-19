@@ -188,6 +188,12 @@
   #interview-result { display: flex; flex-direction: column; padding-top: clamp(1.6rem,4.4svh,4rem) }
   .iv-result-head { align-items: baseline; gap: .5rem; color: var(--muted); font-size: clamp(.88rem,1.15vw,1.35rem) }
   #interview-score { font-size: clamp(4.5rem,7.4vw,9rem); line-height: 1; letter-spacing: -.075em; color: var(--color-paper); margin-right: .1em }
+  #interview-card {
+    align-self: start; min-height: 44px; color: #d4d4d8; font-size: var(--label);
+    border-bottom: var(--line);
+  }
+  #interview-card:hover { color: var(--color-paper); border-color: var(--color-signal) }
+  #interview-result .star-line { margin-top: 1rem; padding-inline: 0 }
   #interview-save { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; font-size: .9em }
   #iv-grades { margin: 1.25rem 0; font-size: clamp(.87rem,1.14vw,1.2rem) }
   #iv-grades div { display: grid; grid-template-columns: 9em minmax(2rem,1fr) 6em; align-items: center; gap: 1rem; min-height: 2.75em }

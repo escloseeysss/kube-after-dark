@@ -124,6 +124,17 @@
     font-weight: 700;
   }
   #choose-fix:not(.ready) { color: var(--color-paper); border: 1px solid #ffffff42; background-color: transparent }
+  .launch:has(#last-review:not([hidden])) .hint { display: none }
+  #last-review:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: #bfc0c8;
+    font-size: .82rem;
+    text-decoration: underline;
+    text-underline-offset: .26em;
+  }
+  #last-review:hover { color: var(--color-paper) }
 
   .console { min-width: 0; grid-area: 1 / 2; background: #0c0c0f; min-height: clamp(28rem,65svh,46rem) }
   .console.wide { position: fixed; inset: 0; z-index: 20; min-height: 0; height: 100dvh }
@@ -365,6 +376,7 @@
     .check-action { min-height: 3rem; font-size: .88rem; gap: .75rem }
     .check-action:nth-child(odd) { border-right: var(--line) }
     .investigation-end { padding-block: 1.2rem }
+    .investigation-end .primary-action { scroll-margin-bottom: calc(1.2rem + env(safe-area-inset-bottom)) }
     .evidence { margin-bottom: 1rem }
     .desk-foot { min-height: 4rem; gap: 1rem }
     #restart { flex: none }
@@ -399,10 +411,22 @@
     #dialog-contents p, .fix-choice { font-size: .92rem }
   }
   @media (max-width:23.5rem) {
+    .launch:has(#last-review:not([hidden])) { gap: .7rem }
+    .brief #start:has(~ #last-review:not([hidden])) {
+      flex: 1;
+      min-width: 0;
+      padding-inline: .72rem;
+      font-size: .875rem;
+    }
+    #last-review:not([hidden]) { max-width: 10ch; font-size: .77rem; text-wrap: balance }
     .workspace { --inset: .7rem }
     .dispatch-meta { gap: .18rem }
     .dispatch-meta a { gap: .3rem }
     .console-tools button { min-width: 37px }
+    .console .desk-bar > div:first-child { gap: .35rem; min-width: 0 }
+    #active-ns { overflow: hidden; text-overflow: ellipsis }
+    #commands { padding-inline: .45rem }
+    #commands::after { margin-left: .6rem }
     .console .desk-bar > div:first-child svg { display: none }
     .check-action { padding-inline: .6rem; font-size: .785rem }
     .desk-foot p svg { display: none }

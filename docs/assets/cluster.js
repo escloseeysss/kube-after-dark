@@ -1,6 +1,10 @@
 "use strict";
 
 function clusterGuide(pair) {
+  if (pair.extra) {
+    const usage = "kubectl (k) · -n " + pair.namespace + "\n" + pair.commands.map(c => c.cmd).join("\n");
+    return {ru: usage, en: usage};
+  }
   const resources = {
     checkout: "deploy/checkout · deploy/gateway · svc/checkout · ep",
     worker: "deploy/worker · svc/rabbit · app=worker|rabbit",
@@ -41,6 +45,21 @@ function clusterCommand(shift, raw) {
   const result = (output, slot) => slot === undefined ? {output} : {output, check: slot};
   const verified = output => result(output, fixed ? verify : undefined);
   if (fixed && check === verify) return verified(recovered);
+  if (pair.extra) {
+    if (check === 1 || check === 2) return result(pair.extra.after[check - 1]);
+    if (check === 3) return result(recovered);
+    if (check !== -1) return result(outputs[check]);
+    const tail = input.match(/^logs (?:deploy|deployment|deployments)\/([\w-]+) --tail[= ](\d{1,3})$/);
+    if (tail && tail[1] === id && Number(tail[2]) === 0) return result("(no matching lines)");
+    if (tail && tail[1] === id) return workloadLogs(shift, id, {tail: Number(tail[2])});
+    const pods = input.match(/^get (?:pods|po|pod) (-o wide|--show-labels)$/);
+    if (pods) {
+      const wide = pods[1] === "-o wide";
+      return result(outputs[0].split("\n").map((row, n) => row + "   " +
+        (wide ? (n ? "10.2.1." + n + "   node-" + n : "IP         NODE") : n ? "app=" + id : "LABELS")).join("\n"), 0);
+    }
+    return null;
+  }
   const app = id === "checkout" && index ? "checkout-api" : service;
   const nodes = id === "rollout" && index && !fixed ? 3 : 4;
   const podList = outputs[pair.commands.findIndex(c => c.cmd === "get pods")].split("\n");

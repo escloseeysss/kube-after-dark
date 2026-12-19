@@ -8,6 +8,7 @@
 @import "./daily.css";
 @import "./friend.css";
 @import "./interview.css";
+@import "./handoff.css";
 @source "../docs/index.html";
 
 @font-face {
@@ -113,8 +114,8 @@
     color: var(--muted);
   }
   .shift-link .shift-tally { color: #d4d4d8; letter-spacing: .02em }
-  .shift-bars { display: flex; gap: 3px }
-  .shift-bars i { height: 12px; width: 4px; background: #46464d }
+  .shift-bars { display: flex; gap: 2px }
+  .shift-bars i { height: 12px; width: 2px; background: #46464d }
   .shift-bars .closed { background: var(--color-paper) }
   .shift-bars .working { background: var(--color-signal) }
   .navbar nav { gap: clamp(1.5rem, 3.1vw, 3.5rem) }
@@ -337,7 +338,16 @@
   .arrows button, .guide button { display: grid; place-items: center; width: 44px; height: 44px }
   .arrows button { border: 1px solid #ffffff28 }
   .arrows button + button { border-left: none }
-  .scenarios { padding-inline: var(--pad); gap: 1.5rem }
+  .scenarios {
+    min-width: 0;
+    padding-inline: var(--pad);
+    gap: 1.5rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #3e3e45 transparent;
+    overscroll-behavior-x: contain;
+  }
+  .case { flex: none }
   .case {
     position: relative;
     display: flex;

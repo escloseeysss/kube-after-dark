@@ -3,29 +3,33 @@
 const dailyCalendar = (() => {
   const interval = 86400000;
   const epoch = Date.UTC(2026, 0, 1);
-  const expanded = "2026-12-20";
-  const services = ["checkout", "worker", "rollout", "ledger"];
+  // Preserve each published rotation, including the order and the first service.
+  const services = ["checkout", "worker", "rollout"];
+  const v2 = {start: "2026-12-20", first: 3, services: [...services, "ledger"]};
+  const v3 = {start: "2026-12-28", first: 4, services: [...v2.services, "report", "tls", "pipeline", "disk", "pager", "access"]};
   const mod = (value, n) => ((value % n) + n) % n;
   const day = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
   const next = (now = Date.now()) => (Math.floor(now / interval) + 1) * interval;
 
-  const versionFor = date => date >= expanded ? "2" : "1";
+  const versionFor = date => date >= v3.start ? "3" : date >= v2.start ? "2" : "1";
 
   function sharedDay(value, version = versionFor(value)) {
-    if (version !== "1" && version !== versionFor(value)) return "";
+    if (!["1", "2", "3"].includes(version) || Number(version) > Number(versionFor(value))) return "";
     if (!/^\d{4}-\d\d-\d\d$/.test(value) || value > day()) return "";
     const time = Date.parse(value);
     return Number.isFinite(time) && day(time) === value ? value : "";
   }
 
   function assignment(date, version = versionFor(date)) {
-    if (version === "2") {
-      const index = (Date.parse(date) - Date.parse(expanded)) / interval;
-      const block = Math.floor(index / 8);
-      const service = (index + block + 3) % 4;
-      const half = index % 8 < 4 ? 1 : 2;
-      const night = (block >> service) & 1 ? 3 - half : half;
-      return {id: services[service] + "-" + night, par: 7 + (index + 2 * block + 1) % 4};
+    if (version === "2" || version === "3") {
+      const rotation = version === "3" ? v3 : v2;
+      const count = rotation.services.length;
+      const index = (Date.parse(date) - Date.parse(rotation.start)) / interval;
+      const block = Math.floor(index / (2 * count));
+      const service = (index + block + rotation.first) % count;
+      const half = index % (2 * count) < count ? 1 : 2;
+      const night = (block >> (service % 4)) & 1 ? 3 - half : half;
+      return {id: rotation.services[service] + "-" + night, par: 7 + (index + 2 * block + 1) % 4};
     }
     // Keep every previously shared v1 incident and target reproducible.
     const index = (Date.parse(date) - epoch) / interval;

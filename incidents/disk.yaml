@@ -1,0 +1,92 @@
+id: disk
+namespace: storage
+ticket: 15
+time: 06:25
+severity: SEV1
+terrain: checkout
+tag: PVC
+title:
+  en: Disk Pressure
+  ru: Место закончилось
+alert:
+  en: Every upload fails. The storage team requested more space for media. Find where expansion stopped.
+  ru: Загрузка файлов не работает. Для media запросили дополнительное место. Где остановилось расширение?
+metric:
+  en: Failed uploads
+  ru: Ошибки записи
+fail: "write /media/canary: ENOSPC"
+pass: "write /media/canary: OK readback=OK free=20Gi"
+restored:
+  en: A canary file was written and read back. There are 20 GiB free.
+  ru: Контрольный файл записан и прочитан. Свободно 20 ГиБ.
+scale:
+  en: More writers would still share the full volume.
+  ru: Дополнительные писатели получат тот же заполненный том.
+docs: "https://kubernetes.io/docs/concepts/storage/persistent-volumes/#expanding-persistent-volumes-claims"
+nights:
+  - cmd: describe pvc media
+    label:
+      en: Claim events
+      ru: События PVC
+    healthy: "StorageClass: fast\nCapacity: 20Gi\nConditions: none\nStatus: Bound"
+    after: "StorageClass: fast\nCapacity: 40Gi\nConditions: none\nStatus: Bound"
+    fault: "StorageClass: fast\nCapacity: 20Gi\nConditions: none\nEvents: Warning ResizeFailed class fast disallows expansion"
+    log: "resize rejected: fast allowVolumeExpansion=false, media full"
+    signal: resize_rejected
+    key: fast.allowVolumeExpansion
+    broken: "false"
+    desired: "true"
+    fix:
+      en: Enable expansion on fast and resubmit the 40Gi claim.
+      ru: Разрешить расширение fast и повторить запрос на 40Gi.
+    clue:
+      en: PVC events show that fast rejected expansion.
+      ru: События PVC показывают отказ класса fast.
+    impact:
+      en: The driver supports resize but the class disabled it.
+      ru: "Драйвер поддерживает расширение, в классе оно отключено."
+    headline:
+      en: Expansion disabled
+      ru: Расширение запрещено
+    cause:
+      en: StorageClass blocked the resize request.
+      ru: StorageClass заблокировал расширение.
+    prevent:
+      en: "Check both the CSI driver's resize support and allowVolumeExpansion before requesting space."
+      ru: Перед расширением проверяй возможности CSI и allowVolumeExpansion.
+    hint:
+      en: Read the claim events alongside the storage log.
+      ru: Сопоставь события PVC с логом хранилища.
+  - cmd: describe resourcequota volumes
+    label:
+      en: Namespace quota
+      ru: Квота томов
+    healthy: "Resource           Used   Hard\nrequests.storage   20Gi   80Gi"
+    after: "Resource           Used   Hard\nrequests.storage   40Gi   80Gi"
+    fault: "Resource           Used   Hard\nrequests.storage   20Gi   20Gi"
+    log: "admission denied: quota volumes, new total 40Gi exceeds 20Gi"
+    signal: quota_exceeded
+    key: quota.storage
+    broken: 20Gi
+    desired: 80Gi
+    fix:
+      en: Restore the approved 80Gi quota and retry the resize.
+      ru: Вернуть согласованную квоту 80Gi и повторить расширение.
+    clue:
+      en: The namespace used all 20Gi of its quota.
+      ru: Все 20Gi квоты пространства имён заняты.
+    impact:
+      en: Admission rejected the new 40Gi total before provisioning.
+      ru: Admission отклонил запрос на 40Gi до выделения места.
+    headline:
+      en: Storage quota exhausted
+      ru: Квота хранилища исчерпана
+    cause:
+      en: The namespace quota left no room for growth.
+      ru: Квота пространства имён не позволила увеличить том.
+    prevent:
+      en: Track requested storage against quota in addition to filesystem usage.
+      ru: "Следи и за занятым местом, и за запросами относительно квоты."
+    hint:
+      en: Compare requested storage against quota and find the rejection in the logs.
+      ru: Сравни запрос с квотой и найди отказ в логе.

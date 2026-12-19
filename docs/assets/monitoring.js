@@ -8,6 +8,7 @@ const renderMonitoring = (() => {
   const chartArea = $("#grafana-view");
   const explorer = $("#prometheus-view");
   const service = $("#monitor-service");
+  for (const button of links) service.add(new Option(button.lastElementChild.textContent, button.dataset.case));
   const cycle = $("#monitor-night");
   const play = $("#monitor-play");
   const verification = $("#monitor-verification");

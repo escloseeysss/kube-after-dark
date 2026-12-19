@@ -46,6 +46,7 @@ function restoreChallenge() {
   const slot = slotById(challenge.id);
   sessions.clear();
   if (saved?.day !== challenge.day || saved.id !== challenge.id) return;
+  if (daily && saved.version !== undefined && saved.version !== daily.version) return;
   // Recompute the score and investigation stages from the same CLI actions as Senior.
   try {
     const shift = readShift(slot, saved);
@@ -59,7 +60,7 @@ function saveChallenge(record, shift) {
   const {day, id} = challenge;
   const live = daily && !daily.archive;
   if (live && day !== dailyCalendar.day()) return;
-  storeProgress("run", JSON.stringify({...record, day, id}));
+  storeProgress("run", JSON.stringify({...record, day, id, version: daily?.version}));
   if (friend && canSave) {
     try { localStorage.setItem("kad:friend:last", friendLink.url(location.href, friend).search); }
     catch { /* The run itself remains accessible through its link. */ }

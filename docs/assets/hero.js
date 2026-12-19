@@ -46,6 +46,28 @@ const incidents = [
   }
 ];
 
+const caseStrip = $(".scenarios");
+for (const pair of pairs) {
+  if (!pair.extra) continue;
+  const {id, time, namespace, metric, alert, title, severity} = pair;
+  const {terrain, tag, ticket} = pair.extra;
+  const art = incidents.findIndex(scene => scene.id === terrain);
+  const button = caseStrip.firstElementChild.cloneNode(true);
+  button.dataset.case = incidents.length;
+  button.firstElementChild.textContent = time;
+  button.lastElementChild.textContent = tag;
+  button.setAttribute("aria-pressed", "false");
+  caseStrip.append(button);
+  const images = all("#terrain img");
+  images[images.length - 1].after(images[art].cloneNode());
+  incidents.push({
+    id, tickets: [ticket, ticket + 1], service: id, ns: namespace, time, peak: incidents[art].peak,
+    metric: tag.toUpperCase(), value: metric.value, normal: metric.normal, measure: metric.label,
+    title, alert, severity, samples: metric.samples, en: alert.en, ru: alert.ru
+  });
+}
+$(".counter").lastChild.textContent = " " + String(incidents.length).padStart(2, "0");
+
 const english = {
   interviewMode: "Interview", stopInterview: "End early", passMark: "Pass mark", newInterview: "New interview",
   interviewRubric: "Scoring", remainingTime: "Time left", practiceAgain: "Open in Practice",
@@ -94,7 +116,7 @@ let night = 1;
 const terrain = $("#terrain");
 const terrainImages = terrain.querySelectorAll("img");
 const links = all("[data-case]");
-for (const [section, id] of [["postmortem", "pm-star"], ["results", "result-star"], ["daily", "daily-star"]]) {
+for (const [section, id] of [["postmortem", "pm-star"], ["results", "result-star"], ["daily", "daily-star"], ["interview-result", "iv-star"]]) {
   const row = $("#star-invite").content.firstElementChild.cloneNode(true);
   row.querySelector("a").id = id;
   $("#" + section).append(row);
@@ -111,16 +133,25 @@ function ticketFor(index, number) {
   return "INC-" + String(incidents[index].tickets[number - 1]).padStart(3, "0");
 }
 
+const publicSite = "https://escloseeysss.github.io/kube-after-dark/";
+
 function drillURL(scene = incidents[selected], number = night) {
-  const url = new URL("https://escloseeysss.github.io/kube-after-dark/");
+  const url = new URL(publicSite);
   if (language === "ru") url.searchParams.set("lang", "ru");
   if (friend) return friendURL(friend);
+  if (interview) {
+    url.pathname += "interview/";
+    url.searchParams.set("mode", "interview");
+    return url.href;
+  }
   if (daily) {
+    url.pathname += "daily/";
     url.searchParams.set("mode", "daily");
     url.searchParams.set("day", daily.day);
     url.searchParams.set("v", daily.version);
     return url.href;
   }
+  if (scene.id === "ledger") url.pathname += "ledger/";
   if (senior) url.searchParams.set("mode", "senior");
   url.hash = scene.id + "-" + number;
   return url.href;
@@ -221,6 +252,11 @@ function select(index) {
   $(".marker").classList.toggle("left", x > 600);
   coordinates(x, y);
   links.forEach((button, i) => button.setAttribute("aria-pressed", String(i === selected)));
+  const button = links[selected].getBoundingClientRect();
+  const strip = caseStrip.getBoundingClientRect();
+  if (button.left < strip.left || button.right > strip.right) {
+    caseStrip.scrollLeft += button.left - strip.left + (button.width - strip.width) / 2;
+  }
   showTerrain(selected);
   $("#number").textContent = String(selected + 1).padStart(2, "0");
   $("#summary").textContent = interview ? interviewBrief() : friend ? friendBrief(scene) : scene[language];

@@ -10,6 +10,15 @@ let renderedURL;
 
 function routeURL(section, slot, lang, example) {
   const url = new URL(location.href);
+  if (handoff) {
+    const link = handoffURL(url, handoff, lang);
+    if (url.protocol === "file:") {
+      url.hash = [section, slot.id, lang, "handoff", link.search].join("/");
+      return url;
+    }
+    link.hash = section;
+    return link;
+  }
   if (friend) {
     const link = friendLink.url(url, friend, lang);
     const page = section === "daily" ? "challenge" : section;
@@ -26,7 +35,7 @@ function routeURL(section, slot, lang, example) {
     url.hash = [section, interview ? "session" : daily ? daily.pinned || "today" : slot.id, lang, example || mode,
       daily?.pinned && daily.version].filter(Boolean).join("/");
   } else {
-    for (const name of ["day", "v", "par", "points"]) url.searchParams.delete(name);
+    for (const name of ["day", "v", "par", "points", "notes", "level"]) url.searchParams.delete(name);
     if (senior) url.searchParams.set("mode", activeMode);
     else url.searchParams.delete("mode");
     if (daily?.pinned) {
@@ -47,7 +56,14 @@ function routeURL(section, slot, lang, example) {
 
 function navigate(section, slot = selectedSlot(), options = {}) {
   const {lang = language, replace = false, scroll = true} = options;
-  const example = senior ? null : options.example;
+  const example = senior || handoff ? null : options.example;
+  if (handoff) {
+    if (handoffScreens.includes(section)) slot = slotById(handoff.id);
+    else {
+      slot = selectMode(handoff.senior ? "senior" : "practice") || resultSlots[0];
+      section = "top";
+    }
+  }
   if (section === "interview" && !interview) section = "top";
   if (interview) {
     slot = slotById(interview.id);
@@ -78,6 +94,7 @@ function navigate(section, slot = selectedSlot(), options = {}) {
   translate(lang);
   showSaveNotice();
   if (!scroll) return;
+  if (section === "terminal" && narrow() && revealAction("end")) return;
   const target = document.getElementById(section);
   target.scrollIntoView({block: "start", behavior: replace ? "instant" : "auto"});
   if (section === "terminal" && !narrow() && run.phase !== "done") focusPrompt();
@@ -92,6 +109,17 @@ function readRoute() {
   const link = new URL(location.href);
   const local = link.protocol === "file:";
   if (local && fileSpec?.startsWith("?")) link.search = fileSpec;
+  const lang = (fileLanguage || query.get("lang")) === "ru" ? "ru" : "en";
+  if (mode === "handoff") {
+    const spec = parseHandoff(link.searchParams);
+    if (!spec) {
+      navigate("top", selectMode("practice") || resultSlots[0], {lang, replace: true});
+      showInvalidHandoff();
+      return;
+    }
+    openHandoff(spec, hash, {lang, replace: true});
+    return;
+  }
   const create = mode === "friend" && !["case", "day", "par", "points", "v"].some(key => link.searchParams.has(key));
   const invite = mode === "friend" && (create ? newFriendSpec(resultSlots[0]) : friendLink.parse(link));
   const date = fileId || query.get("day");
@@ -105,7 +133,6 @@ function readRoute() {
   const demo = section === "postmortem" && slotById(example);
   const slot = linked || demo || slotById(fileId || query.get("case")) ||
     (example === "summary" ? null : resume) || resultSlots[0];
-  const lang = (fileLanguage || query.get("lang")) === "ru" ? "ru" : "en";
   if (mode === "friend" && !invite) {
     navigate("top", resume || resultSlots[0], {lang, replace: true});
     showInvalidInvite();
@@ -122,7 +149,7 @@ all("[data-mode]").forEach(button => button.onclick = () => {
 });
 
 function pickIncident(index, number = night, section = "top") {
-  if (challenge) return;
+  if (challenge || handoff) return;
   index = (index + incidents.length) % incidents.length;
   const slot = resultSlots.find(item => item.index === index && item.number === number);
   navigate(section, slot, {replace: view === section, scroll: false});

@@ -1,0 +1,142 @@
+@layer handoff {
+  body.handoff :is(#top, #journal, #results, #pm-next, #pm-results),
+  #handoff-guide[hidden], #handoff-setup [hidden] { display: none }
+  #pm-handoff:not([hidden]), #handoff-compare:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+    margin-top: calc(.78 * var(--space));
+    padding-top: .9rem;
+    border-top: var(--line);
+    text-align: left;
+    line-height: 1.35;
+    font-size: var(--note);
+  }
+  #pm-handoff strong { font-size: var(--body); font-weight: 600 }
+  #pm-handoff span:first-of-type { color: #b7b7bf; flex: 1 }
+  #pm-handoff span:last-child { font-size: 1.25rem }
+  #handoff-compare button { min-height: 44px; font-weight: 600; white-space: nowrap }
+  #handoff-notes {
+    position: relative;
+    max-width: 68%;
+    margin-top: .75rem;
+    border-top: var(--line);
+    font-size: clamp(.86rem,1.04vw,1.05rem);
+    line-height: 1.45;
+  }
+  #handoff-notes summary {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    min-height: 44px;
+    cursor: pointer;
+    list-style: none;
+  }
+  #handoff-notes summary::-webkit-details-marker { display: none }
+  #handoff-notes summary::before, #handoff-caption::before {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    background: var(--color-signal);
+  }
+  #handoff-notes .fold { margin-left: auto; width: 14px; height: 14px; flex: none }
+  #handoff-notes[open] .fold::after { transform: rotate(0) }
+  :is(#handoff-notes, #handoff-compare) dl {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 1rem;
+    overflow-wrap: anywhere;
+  }
+  :is(#handoff-notes, #handoff-compare) dt { color: var(--muted); margin-bottom: .32rem }
+  :is(#handoff-notes, #handoff-compare) dl div + div { padding-left: 1rem; border-left: var(--line) }
+  #handoff-notes p { margin-top: .8rem; color: #b7b7bf }
+
+  body:has(#handoff-setup[open]) { overflow: hidden }
+  #handoff-setup {
+    --gutter: clamp(1.15rem,4vw,2rem);
+    width: min(40rem,94vw);
+    max-width: none;
+    max-height: 94dvh;
+    overscroll-behavior: contain;
+    border: 1px solid #ffffff30;
+  }
+  #handoff-setup::backdrop { background: rgb(0 0 0 / .78); backdrop-filter: blur(4px) }
+  #handoff-setup > :is(header,footer) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem;
+    padding-inline: var(--gutter);
+  }
+  #handoff-setup header { color: #b6b6bf; padding-block: .25rem; border-bottom: var(--line) }
+  #handoff-close { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -.7rem }
+  #handoff-setup .invite-scene { padding-block: clamp(1.1rem,3svh,2.25rem) }
+  #handoff-caption { display: flex; align-items: center; gap: .7rem; color: #c5c5cb }
+  #handoff-title { font-size: clamp(1.7rem,6.4vw,2.8rem); letter-spacing: -.055em; line-height: 1; font-weight: 650 }
+  #handoff-choices { margin-top: .9rem; min-width: 0 }
+  #handoff-choices legend { padding-bottom: .6rem; color: var(--muted) }
+  #handoff-choices label {
+    display: grid;
+    grid-template-columns: 1rem 25% minmax(0,1fr);
+    align-items: center;
+    gap: .8rem;
+    min-height: 48px;
+    padding-block: .72rem;
+    border-top: var(--line);
+    line-height: 1.4;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  #handoff-choices input { width: 1rem; height: 1rem; accent-color: var(--color-signal) }
+  #handoff-choices label:has(:checked) { color: var(--color-paper) }
+  #handoff-choices label:has(:disabled) { color: #90909b; cursor: default }
+  #handoff-url { min-width: 0; flex: 1; height: 36px; font-size: .8rem; color: var(--color-paper); text-overflow: ellipsis }
+  #handoff-url:focus { outline: none }
+  #handoff-status { margin-top: .65rem; color: var(--muted); font-size: .84rem }
+  #handoff-setup footer { padding-block: .95rem; border-top: var(--line) }
+  #handoff-play { min-height: 44px; font-size: .94rem }
+  #handoff-copy { width: auto; min-height: 3.3rem; background: var(--color-signal); color: var(--color-ink); font-size: 1rem; font-weight: 700 }
+  #handoff-copy:disabled { background: #323236; color: #b7b7bf }
+  #handoff-play:disabled { color: var(--muted) }
+  #handoff-setup button:disabled { cursor: default }
+  #handoff-copy:disabled::after { display: none }
+  @media (hover:hover) {
+    #pm-handoff:hover, #handoff-play:enabled:hover, #handoff-close:hover, #handoff-compare button:hover, #handoff-notes summary:hover .fold { color: var(--color-signal) }
+    #handoff-choices label:has(:enabled):hover { color: var(--color-paper) }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    #handoff-setup[open], #handoff-notes[open] dl { animation: settle .25s var(--settle) backwards }
+    #pm-handoff, #handoff-choices label, #handoff-play, #handoff-compare button, #handoff-notes .fold::after { transition: color .18s, transform .18s }
+  }
+  @media (min-height:34rem) {
+    #handoff-setup[open] { display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; overflow: hidden }
+    #handoff-setup .invite-content { overflow-y: auto; scroll-padding-block: .75rem }
+  }
+  @media (max-width:53rem) {
+    #handoff-notes { max-width: none }
+    .handoff .dispatch-map { max-height: 12rem }
+    #handoff-compare:not([hidden]) { flex-direction: column; align-items: start; gap: .4rem }
+  }
+  @media (max-width:36rem) {
+    #pm-handoff:not([hidden]) { display: grid; grid-template-columns: 1fr auto; gap: .25rem 1rem }
+    #pm-handoff span:last-child { grid-area: 1 / 2 / 3 }
+    :is(#handoff-notes, #handoff-compare) dl { grid-template-columns: 1fr; gap: .65rem }
+    :is(#handoff-notes, #handoff-compare) dl div + div { padding-left: 0; border: none }
+    #handoff-setup .invite-content { padding-block: .85rem }
+    #handoff-setup .invite-scene { padding-block: 1.05rem }
+    #handoff-choices label { grid-template-columns: 1rem 1fr; gap: .22rem .8rem; padding-block: .55rem }
+    #handoff-choices label span:last-child { grid-column: 2 }
+    #handoff-setup footer { padding-block: .72rem }
+    #handoff-copy { padding-inline: .76rem; font-size: .9rem; min-height: 3rem }
+    #handoff-play { font-size: .86rem }
+    #handoff-status { font-size: .8rem }
+  }
+  @media (max-width:22rem) {
+    #handoff-setup footer { flex-direction: column-reverse; gap: .25rem }
+    #handoff-copy { width: 100% }
+  }
+}

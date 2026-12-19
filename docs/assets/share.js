@@ -83,7 +83,7 @@ function drawScorecard(ctx, card, image) {
   rect(1110 - ctx.measureText(state).width, 43, 10, 10, orange);
 
   label(card.heading.toUpperCase(), 66, 153, mono, steel, "left", 339);
-  label(card.points, 56, 277, font(153), paper, "left", 247);
+  label(card.points, 56, 277, font(card.points > 999 ? 112 : 153), paper, "left", card.maximum > 999 ? 206 : 236);
   label("/ " + card.maximum, 406, 271, '400 31px "Space Mono", monospace', steel, "right");
   const ratio = card.points / card.maximum;
   for (let i = 0; i < 60; i++) rect(66 + i * 5.7, 305, 2.6, 24, i < ratio * 60 ? paper : "#414148");
@@ -112,16 +112,23 @@ function drawScorecard(ctx, card, image) {
   ctx.lineWidth = 3;
   ctx.strokeStyle = orange;
   ctx.stroke();
-  const linkFont = '400 16px "Space Mono", monospace';
-  const space = 1134 - x - 65;
-  const query = card.link.indexOf("?");
-  ctx.font = linkFont;
-  if (query > 0 && ctx.measureText(card.link).width > space) {
-    const parts = [card.link.slice(0, query), card.link.slice(query)];
-    const width = Math.min(space, Math.max(...parts.map(part => ctx.measureText(part).width)));
-    parts.forEach((part, i) => label(part, 1134 - width, 575 + i * 26, linkFont, paper, "left", width));
-  } else {
-    label(card.link, 1134, 589, linkFont, paper, "right", space);
+  const url = new URL(card.link);
+  label(url.host + url.pathname, 1134, 590, '400 22px "Space Mono", monospace', paper, "right", 1070 - x);
+
+  // Use integer pixels and four clear modules on each edge for phone cameras.
+  const qr = kadQRCode(0, "M");
+  qr.addData(card.link);
+  qr.make();
+  const count = qr.getModuleCount();
+  const scale = Math.floor(234 / (count + 8));
+  const side = (count + 8) * scale;
+  const left = 1140 - side, top = 438 - side;
+  rect(left - 5, top - 5, side + 10, side + 10, ink);
+  rect(left, top, side, side, "#fff");
+  for (let row = 0; row < count; row++) {
+    for (let col = 0; col < count; col++) {
+      if (qr.isDark(row, col)) rect(left + (col + 4) * scale, top + (row + 4) * scale, scale, scale, ink);
+    }
   }
 }
 
@@ -141,6 +148,7 @@ cardPreview.onclose = () => {
 
 $("#result-card").onclick = () => {
   const sheet = scoreSheet();
+  const slot = winningSlot();
   const values = [sheet.count + "/" + sheet.items.length, pad(senior ? sheet.verifications : sheet.hints), pad(sheet.misses)];
   return previewCard({
     title: $("#result-card span").textContent, state: $("#result-state").textContent,
@@ -148,15 +156,57 @@ $("#result-card").onclick = () => {
     stats: Array.from(all(".result-stats dt"), (dt, i) => [dt.textContent, values[i]]),
     totals: Array.from(all(".result-night"), group =>
       [group.querySelector(".result-caption span").textContent, group.querySelector(".subtotal").textContent]),
-    art: terrainImages[selected].dataset.src, peak: incidents[selected].peak,
+    art: terrainImages[slot.index].dataset.src, peak: slot.scene.peak,
+    link: drillURL(slot.scene, slot.number),
     file: (senior ? "senior-" : summaryPreview ? "example-" : "") + sheet.points
   });
 };
 
+$("#result-victory").onclick = $("#pm-victory").onclick = () => {
+  const slot = winningSlot();
+  const shift = sessions.get(slot.id);
+  if (summaryPreview || shift?.phase !== "done") return;
+  const {scene, ticket, number, index} = slot;
+  const title = text("Карточка победы", "Victory card") + " · " + ticket;
+  const match = senior && withResult(newFriendSpec(slot), shift.score, shift.commandCount);
+  return previewCard({
+    title, state: senior ? "Senior DevOps" : text("Тренировка", "Practice"),
+    heading: text("Инцидент закрыт", "Incident resolved"),
+    points: shift.score, maximum: scoreCap, file: "win-" + slot.id,
+    stats: [
+      [text("Инцидент", "Incident"), ticket],
+      senior ? [text("Команды", "Commands"), shift.commandCount == null ? "—" : pad(shift.commandCount)]
+        : [text("Подсказки", "Hints"), pad(Number(shift.hint))],
+      [text("Неверные правки", "Wrong fixes"), pad(shift.misses.size)]
+    ],
+    totals: [[text("Сервис", "Service"), scene.service], [text("Ночь", "Night"), pad(number)]],
+    art: terrainImages[index].dataset.src, peak: scene.peak,
+    link: match && match.points !== null ? friendURL(match, true) : drillURL(scene, number)
+  });
+};
+
+function openInterviewCard(grades, verdict) {
+  const title = text("Интервью", "Interview") + " · Senior DevOps";
+  return previewCard({
+    title, state: title, heading: verdict,
+    points: grades.total, maximum: 100, file: "interview-" + grades.total,
+    stats: [
+      [text("Время", "Time"), interviewTime(interview.endedAt - interview.startedAt)],
+      [text("Команды", "Commands"), pad(run.commandCount)],
+      [text("Неверные правки", "Wrong fixes"), pad(run.misses.size)]
+    ],
+    totals: [
+      [text("Практика", "Hands-on"), (grades.total - grades.discussion) + " / 60"],
+      [text("Ответы", "Follow-up"), grades.discussion + " / 40"]
+    ]
+  });
+}
+
 function openDailyCard({day, points, commands, par, streak, misses}) {
   return previewCard({
     title: dailyLabel() + " · " + day, state: dailyLabel(), heading: text("Итог дня", "Daily score"),
-    points, maximum: 100, file: "daily-" + day,
+    points, maximum: scoreCap, file: "daily-" + day,
+    art: terrainImages[selected].dataset.src, peak: incidents[selected].peak,
     stats: [
       [text("Команды", "Commands"), pad(commands)],
       [text("Неверные правки", "Wrong fixes"), pad(misses)],
@@ -185,12 +235,55 @@ function openFriendCard(spec, points, commands) {
     stats: [[text("Мои команды", "My commands"), pad(commands)], ...comparison],
     totals: [["UTC", spec.day], [scene.service, text("Ночь ", "Night ") + pad(number)]],
     art: terrainImages[index].dataset.src, peak: scene.peak,
-    link: friendReplyURL(spec, points, commands)
+    link: friendURL(withResult(spec, points, commands), true)
   });
 }
 
+const cardShare = $("#card-share");
+const cardCopy = $("#card-copy");
+const cardFeedback = $("#card-feedback");
+const cardManual = $("#card-manual");
+
+async function copyCard(card) {
+  const message = card.message + "\n" + card.link;
+  try {
+    await navigator.clipboard.writeText(message);
+    if (activeCard === card) cardFeedback.textContent = text("Результат и ссылка скопированы.", "Result and link copied.");
+  } catch {
+    if (activeCard !== card) return;
+    cardManual.value = message;
+    cardManual.hidden = false;
+    cardManual.focus();
+    cardManual.select();
+    cardFeedback.textContent = text("Скопируй текст вручную.", "Copy the selected text.");
+  }
+}
+
+cardCopy.onclick = () => copyCard(activeCard);
+cardShare.onclick = async () => {
+  const card = activeCard;
+  const data = {title: "Kube After Dark", text: card.message, url: card.link};
+  try {
+    if (card.png && navigator.canShare?.({...data, files: [card.png]})) data.files = [card.png];
+    await navigator.share(data);
+  } catch (error) {
+    if (error.name !== "AbortError" && activeCard === card) return copyCard(card);
+  }
+};
+
 async function previewCard(card) {
-  card.link = (card.link || drillURL()).replace("https://", "");
+  card.link ||= drillURL();
+  const caption = card.title.includes(card.state) ? card.title : card.title + " · " + card.state;
+  card.message = ["Kube After Dark", caption, card.heading, card.points + "/" + card.maximum].join(" · ") +
+    "\n" + card.stats.map(row => row.join(" ")).join(" · ");
+  cardFeedback.textContent = "";
+  cardManual.hidden = true;
+  cardManual.value = "";
+  cardManual.setAttribute("aria-label", text("Результат и ссылка", "Result and link"));
+  cardCopy.textContent = text("Скопировать", "Copy result");
+  cardShare.textContent = text("Поделиться", "Share");
+  cardShare.hidden = typeof navigator.share !== "function";
+  cardShare.disabled = true;
   activeCard = card;
   $("#card-title").textContent = card.title;
   $("#card-download span").textContent = text("Скачать PNG", "Download PNG");
@@ -216,6 +309,9 @@ async function previewCard(card) {
     if (activeCard !== card || !cardPreview.open) return;
     cardDownload.download = "kube-after-dark-" + card.file + "-" + language + ".png";
     cardDownload.href = cardImage.src = URL.createObjectURL(png);
+    if (!cardShare.hidden && typeof File === "function") {
+      card.png = new File([png], cardDownload.download, {type: png.type});
+    }
     cardImage.alt = [card.state, card.heading, card.points + "/" + card.maximum,
       ...card.stats.concat(card.totals).map(row => row.join(" "))
     ].join(" · ");
@@ -223,6 +319,8 @@ async function previewCard(card) {
     cardImage.hidden = cardDownload.hidden = false;
   } catch {
     if (activeCard !== card) return;
-    cardStatus.textContent = text("Не удалось создать PNG. Попробуй ещё раз.", "Could not create the PNG. Please try again.");
+    cardStatus.textContent = text("PNG недоступен. Можно отправить текст и ссылку.", "PNG unavailable. You can share the text and link.");
+  } finally {
+    if (activeCard === card) cardShare.disabled = false;
   }
 }

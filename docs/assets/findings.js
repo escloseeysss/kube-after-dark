@@ -160,3 +160,9 @@ const findings = {
     }
   }
 };
+
+if (typeof pairs !== "undefined") {
+  for (const pair of pairs) if (pair.extra) {
+    pair.nights.forEach((night, i) => { findings[pair.id + "-" + (i + 1)] = night.report; });
+  }
+}

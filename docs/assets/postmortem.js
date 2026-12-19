@@ -40,7 +40,7 @@ function postmortemData(demo) {
   }];
   return {
     demo, ticket: $("#dispatch-id").textContent, cycle: $("#dispatch-night").textContent,
-    title: local(incidents[selected].title), effect: local(impact[pair.id]),
+    title: local(incidents[selected].title), effect: local(impact[pair.id] || pair.alert),
     headline: local(summary.headline), cause: local(issue.cause),
     evidence: order.map(i => {
       const cmd = demo ? command(i) : run.commands.get(i) || command(i);
@@ -91,13 +91,38 @@ function renderProof(item, includeTitle = true) {
   return entry;
 }
 
-function updateChart() {
-  const scene = incidents[selected];
-  showSample(pmPlot, scene, sampleControl.valueAsNumber - 1);
-  sampleControl.setAttribute("aria-label", scene.measure[language] + text(" до алерта", " before the alert"));
+function renderReportChart(scene, reset) {
+  const {trace, alert, minutes} = monitorSnapshot({...run, phase: "done"});
+  const chart = {...scene, samples: trace.values};
+  const last = chart.samples.length - 1;
+  const points = plotPoints(chart.samples);
+  pmPlot.querySelector("polyline").setAttribute("points", points);
+  pmPlot.querySelector("polygon").setAttribute("points", "0,28 " + points + " 115,28");
+  sampleControl.max = last + 1;
+  if (reset) sampleControl.value = sampleControl.max;
+  const stops = [
+    [$("#pm-alert"), alert, text("В момент алерта", "At alert")],
+    [$("#pm-recovery"), last, text("После восстановления", "After recovery")]
+  ];
+  function update() {
+    const i = sampleControl.valueAsNumber - 1;
+    const time = pad(Math.floor(minutes[i] / 60)) + ":" + pad(minutes[i] % 60) + " UTC";
+    showSample(pmPlot, chart, i);
+    $("#pm-sample-time").textContent = time;
+    sampleControl.setAttribute("aria-valuetext", time + " · " + sampleReading(chart, i));
+    for (const [button, point] of stops) button.setAttribute("aria-pressed", String(i === point));
+  }
+  for (const [button, point, label] of stops) {
+    button.querySelector("span").textContent = label;
+    button.querySelector("strong").textContent = sampleReading(chart, point);
+    button.onclick = () => {
+      sampleControl.value = point + 1;
+      update();
+    };
+  }
+  sampleControl.oninput = update;
+  update();
 }
-
-sampleControl.addEventListener("input", updateChart);
 
 const pmTrack = $("#pm-track");
 const pmReadout = $("#pm-readout");
@@ -192,7 +217,8 @@ function renderPostmortem() {
   }
   const data = postmortemData(demo);
   $("#pm-monitor").hidden = demo || Boolean(interview);
-  $("#pm-invite").hidden = Boolean(demo || challenge);
+  $("#pm-victory").textContent = text("Карточка победы", "Victory card");
+  $("#pm-victory").hidden = $("#pm-invite").hidden = Boolean(demo || challenge);
   $("#postmortem .star-line").hidden = demo || Boolean(challenge) ||
     resultSlots.some(slot => slot.id !== run.id && sessions.get(slot.id)?.phase === "done");
   const scene = incidents[selected];
@@ -202,8 +228,6 @@ function renderPostmortem() {
   if (changed) {
     pm.dataset.shift = key;
     all("#postmortem details").forEach(drawer => { drawer.open = false; });
-    sampleControl.max = scene.samples.length;
-    sampleControl.value = sampleControl.max;
   }
   set("#pm-ticket", data.ticket);
   set("#pm-night", data.cycle);
@@ -218,10 +242,7 @@ function renderPostmortem() {
   set("#pm-sev", scene.severity);
   set(".measure", scene.measure[language]);
   set(".normal", entries[selected].querySelector(".normal").textContent);
-  const points = entries[selected].querySelector("polyline").getAttribute("points");
-  pmPlot.querySelector("polyline").setAttribute("points", points);
-  pmPlot.querySelector("polygon").setAttribute("points", "0,28 " + points + " 115,28");
-  updateChart();
+  renderReportChart(scene, changed);
   set("#pm-headline", data.headline);
   set("#pm-cause", data.cause);
   renderDatabasePath(changed);
@@ -241,6 +262,9 @@ function renderPostmortem() {
   save.download = (challenge ? activeMode + "-" + challenge.day + "-" : senior ? "senior-" : "") + [data.ticket, run.id, language].join("-") + ".md";
   save.href = "data:text/markdown;charset=utf-8," + encodeURIComponent(markdownReport(data));
   const next = challenge ? null : nextIncident();
+  $("#pm-pair").hidden = Boolean(demo || handoff || night !== 1 || next?.index !== selected);
+  set("#pm-pair p", text("Тот же алерт. Другая причина.", "Same alert. Different cause."));
+  set("#pm-pair button span", text("Ночь 02", "Night 02"));
   $("#pm-compare").hidden = demo || sessions.get(scene.id + "-" + (3 - night))?.phase !== "done";
   const toResults = summaryPreview || (!demo && !next);
   $("#pm-results").hidden = Boolean(toResults || demo);
@@ -250,7 +274,8 @@ function renderPostmortem() {
     : text("Следующий инцидент", "Next incident"));
 }
 
-$("#pm-next").onclick = () => {
+$("#pm-pair button").onclick = $("#pm-next").onclick = () => {
+  if (handoff) return;
   if (interview) return navigate("interview");
   if (challenge) return navigate("daily");
   if (summaryPreview) return navigate("results", selectedSlot(), {example: "summary"});

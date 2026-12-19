@@ -229,6 +229,7 @@ function renderStage() {
     $("#phase-message").textContent = problem.cause[language];
   }
   renderPostmortem();
+  renderHandoff();
   if (interview) renderInterview();
   else if (challenge) renderChallenge();
   else renderResults();
@@ -287,13 +288,22 @@ function afterCommand(command, firstCheck = null) {
   recordProgress();
   if (firstCheck !== null) $('#quick-checks [data-check="' + firstCheck + '"]')?.classList.add("just-checked");
   if (run.phase === "done") {
-    if (!challenge) saveBestScore(run);
+    if (!challenge && !handoff) saveBestScore(run);
     if (panel.classList.contains("wide")) expandConsole(false);
     navigate(interview ? "interview" : "postmortem");
     return;
   }
-  if (narrow()) panel.scrollIntoView({block: "nearest"});
-  else focusPrompt();
+  if (!narrow()) focusPrompt();
+  else if (!revealAction()) panel.scrollIntoView({block: "nearest"});
+}
+
+function revealAction(block = "nearest") {
+  if (senior || !run.ready || run.phase === "done" || panel.classList.contains("wide")) return false;
+  const button = $(run.phase === "verify" ? "#verify-command" : "#choose-fix");
+  input.blur();
+  button.focus({preventScroll: true});
+  button.scrollIntoView({block});
+  return true;
 }
 
 function remember(command) {
@@ -509,7 +519,7 @@ function expandConsole(expanded) {
   for (const el of all("#top, #journal, #postmortem, #results, #daily, #interview, .inspector, .dispatch, .desk-foot")) el.inert = expanded;
   logView.scrollTop = logView.scrollHeight;
   if (expanded && run.phase !== "done") focusPrompt();
-  else $("#expand").focus({preventScroll:true});
+  else if (!narrow() || !revealAction()) $("#expand").focus({preventScroll:true});
 }
 
 $("#expand").onclick = () => expandConsole(!panel.classList.contains("wide"));
@@ -551,7 +561,8 @@ document.addEventListener("click", event => {
     if (run.phase === "verify") {
       dialog.close();
       drawLog(true);
-      $("#verify-command").focus({preventScroll:true});
+      if (narrow()) revealAction();
+      else $("#verify-command").focus({preventScroll:true});
     } else {
       fixes();
       dialog.querySelector(".fix-choice:enabled")?.focus();
@@ -560,7 +571,7 @@ document.addEventListener("click", event => {
     if (dialog.open) dialog.close();
     if (shortcut !== undefined) practiceRead(button.textContent);
     else diagnose(Number(check));
-    if (check !== undefined && narrow()) {
+    if (check !== undefined && narrow() && !run.ready) {
       $("#quick-checks [data-check='" + check + "']")?.focus({preventScroll: true});
     }
   }

@@ -247,6 +247,9 @@ function renderInterviewResult(grades, questions) {
     : grades.passed ? text("Зачёт", "Passed") : text("Ниже порога", "Below pass mark");
   $("#iv-heading").textContent = verdict;
   $("#interview-score").textContent = grades.total;
+  $("#interview-result .star-line").hidden = !grades.passed;
+  $("#interview-card").textContent = text("Карточка без ответов", "Spoiler-free card") + " ↗";
+  $("#interview-card").onclick = () => openInterviewCard(grades, verdict);
   const criteria = [
     [text("Диагностика", "Investigation"), grades.diagnosis, 20],
     [text("Изменение", "Change"), grades.change, 20],

@@ -21,8 +21,8 @@ function resumeFriendSpec(slot) {
   return newFriendSpec(slot);
 }
 
-function friendURL(spec) {
-  const base = localPreview ? location.href : "https://escloseeysss.github.io/kube-after-dark/";
+function friendURL(spec, publicLink = false) {
+  const base = localPreview && !publicLink ? location.href : publicSite + "duel/";
   return friendLink.url(base, spec, language).href;
 }
 
@@ -233,9 +233,7 @@ $("#friend-invite").onclick = () => {
   else openFriendSetup(friend);
 };
 $("#pm-invite").onclick = $("#result-invite").onclick = () => {
-  const selected = selectedSlot();
-  const slot = sessions.get(selected.id)?.phase === "done" ? selected :
-    resultSlots.find(item => sessions.get(item.id)?.phase === "done") || selected;
+  const slot = winningSlot();
   const shift = sessions.get(slot.id);
   const spec = newFriendSpec(slot);
   openFriendSetup(senior && shift?.phase === "done" ? withResult(spec, shift.score, shift.commandCount) : spec, true);

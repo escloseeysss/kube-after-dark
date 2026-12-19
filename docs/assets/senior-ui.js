@@ -9,7 +9,7 @@ function renderMode() {
   document.title = "Senior DevOps · " + document.title;
   const set = (key, ru, en) => { $('[data-text="' + key + '"]').textContent = text(ru, en); };
   set("hint", "Вручную, без подсказок", "Manual, no hints");
-  set("intro", "Senior DevOps · Две ночи, восемь расследований.", "Senior DevOps · Two nights, eight investigations.");
+  set("intro", "Senior DevOps · Две ночи, " + resultSlots.length + " инцидентов.", "Senior DevOps · Two nights. " + resultSlots.length + " incidents.");
   set("catalog", "Справка", "Docs");
   set("evidence", "Ошибки", "Wrong fixes");
   set("hintsCount", "Проверки", "Verifications");

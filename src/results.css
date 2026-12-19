@@ -117,7 +117,7 @@
   #result-continue { gap: 1rem; text-align: left }
   #result-continue svg { flex-shrink: 0 }
   .result-action { display: grid; gap: .4rem }
-  #result-card:not([hidden]) {
+  :is(#result-victory,#result-card):not([hidden]) {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -142,6 +142,22 @@
   .card-stage::after { content: ""; position: absolute; inset: 0; border-block: var(--line); pointer-events: none }
   #card-status { color: var(--muted); padding: 1rem; text-align: center }
   #card-preview .micro { color: var(--muted); letter-spacing: .02em; font-size: clamp(.62rem,2.7vw,.78rem) }
+  #card-preview footer { flex-wrap: wrap; gap: .5rem 1.25rem }
+  #card-preview footer .micro { margin-right: auto }
+  #card-preview footer button, #pm-victory { min-height: 44px; font-size: var(--label); color: #c2c2ca }
+  #card-preview footer button:disabled { opacity: .55 }
+  #card-feedback:not(:empty), #card-manual {
+    margin: 0 4% 1rem; font-size: .9rem; color: #c2c2ca;
+  }
+  #card-manual { width: 92%; padding: .65rem; font-family: var(--font-mono); border: var(--line) }
+  @media (max-width: 41rem) {
+    #card-preview footer .micro { display: none }
+    #card-preview footer { gap: .25rem .65rem }
+    #card-preview footer button { font-size: .84rem }
+  }
+  @media (max-width: 26rem) {
+    #card-preview footer:has(#card-share:not([hidden])) #card-download { width: 100%; justify-content: center }
+  }
   #card-download:not([hidden]) {
     width: auto;
     min-height: 44px;
@@ -230,7 +246,7 @@
     .result-row:hover::before { transform: scaleY(1) }
     .result-row:hover .result-arrow { color: var(--color-signal); transform: translateX(3px) }
     .resolved:hover .row-score::after { transform: scaleX(var(--score)) }
-    #result-card:hover, #card-preview form button:hover { color: var(--color-paper); background: #ffffff0d }
+    :is(#result-card,#result-victory,#pm-victory):hover, #card-preview button:hover { color: var(--color-paper); background: #ffffff0d }
     #result-card:hover svg { color: var(--color-signal) }
     #result-continue:hover svg { transform: translateX(4px) }
     .result-foot :is(button,a):hover, #score-info:hover, #pm-results:hover { color: var(--color-paper) }

@@ -1,0 +1,90 @@
+id: access
+namespace: secrets
+ticket: 19
+time: 06:55
+severity: SEV1
+terrain: rollout
+tag: Vault
+title:
+  en: Access Denied
+  ru: Доступ закрыт
+alert:
+  en: The credential broker cannot log in to Vault. New sessions fail before any secret is read. Trace the Kubernetes identity.
+  ru: Брокер учётных данных не может войти в Vault. Новые сессии обрываются до чтения секрета. Проверь идентичность в Kubernetes.
+metric:
+  en: Login failures
+  ru: Ошибки входа
+fail: auth/kubernetes/login HTTP 403
+pass: auth/kubernetes/login HTTP 200 role=broker ttl=15m
+restored:
+  en: The broker authenticated with its own identity and a 15-minute lease.
+  ru: Брокер вошёл под своей учётной записью на 15 минут.
+scale:
+  en: All broker replicas use the same identity and reviewer.
+  ru: Все реплики используют одну идентичность и один механизм проверки.
+docs: https://developer.hashicorp.com/vault/docs/auth/kubernetes
+nights:
+  - cmd: describe deploy access
+    label:
+      en: Workload identity
+      ru: Учётная запись
+    healthy: "Name: access\nService Account: broker\nAvailable: 2/2"
+    fault: "Name: access\nService Account: default\nAvailable: 2/2"
+    log: role=broker expects broker, got default in secrets
+    signal: wrong_identity
+    key: pod.serviceAccountName
+    broken: default
+    desired: broker
+    fix:
+      en: Run access with the existing broker ServiceAccount.
+      ru: Запустить access с готовой учётной записью broker.
+    clue:
+      en: The deployment used the default ServiceAccount.
+      ru: У Deployment указана учётная запись default.
+    impact:
+      en: The Vault role allows broker in secrets only.
+      ru: Роль Vault допускает только broker из secrets.
+    headline:
+      en: Unexpected service account
+      ru: Под запущен от default
+    cause:
+      en: The pod presented the wrong service account.
+      ru: Под представил неверную учётную запись.
+    prevent:
+      en: Validate the ServiceAccount and namespace against Vault role bindings in CI.
+      ru: В CI сверяй имя ServiceAccount и namespace с привязками роли Vault.
+    hint:
+      en: Compare the deployment identity with the role check in the logs.
+      ru: Сверь учётную запись Deployment с проверкой роли в логе.
+  - cmd: logs deploy/vault
+    label:
+      en: Vault audit
+      ru: Аудит Vault
+    healthy: "auth=kubernetes reviewer=vault-auth\nTokenReview authenticated=true"
+    fault: "auth=kubernetes reviewer=vault-auth\ntokenreviews.authentication.k8s.io is forbidden"
+    log: "vault-auth cannot create tokenreviews, no binding"
+    signal: review_denied
+    key: reviewer.bindTokenReview
+    broken: "false"
+    desired: "true"
+    fix:
+      en: Restore create on tokenreviews for vault-auth.
+      ru: Вернуть vault-auth право create на tokenreviews.
+    clue:
+      en: Vault reported a forbidden TokenReview.
+      ru: Vault сообщил о запрете TokenReview.
+    impact:
+      en: vault-auth lost its binding to create tokenreviews.
+      ru: У vault-auth пропала привязка с правом create на tokenreviews.
+    headline:
+      en: TokenReview forbidden
+      ru: Запрет TokenReview
+    cause:
+      en: RBAC prevented Vault from reviewing tokens.
+      ru: RBAC заблокировал проверку токенов в Vault.
+    prevent:
+      en: Test TokenReview as the reviewer and scope permissions to the minimum required.
+      ru: Проверяй TokenReview от имени reviewer и оставляй минимум разрешений.
+    hint:
+      en: Read Vault logs and identify which identity was denied.
+      ru: "Изучи логи Vault и выясни, чьей учётной записи отказано."

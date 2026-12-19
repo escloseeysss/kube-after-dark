@@ -4,7 +4,9 @@ title: "[Incident pair] "
 body:
   - type: markdown
     attributes:
-      value: Use synthetic data. Leave out company names, production logs, private addresses and credentials.
+      value: |
+        Use synthetic data. Leave out company names, production logs, private addresses and credentials.
+        [Read the missing report example](https://github.com/escloseeysss/kube-after-dark/blob/main/CONTRIBUTING.md#example-issue) or contribute a playable YAML pair.
   - type: input
     id: alert
     attributes:

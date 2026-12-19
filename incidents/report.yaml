@@ -1,0 +1,93 @@
+id: report
+namespace: finance
+ticket: 9
+time: 06:00
+severity: SEV2
+terrain: worker
+tag: CronJob
+title:
+  en: Missing Report
+  ru: Отчёт не пришёл
+alert:
+  en: The 05:55 settlement file is missing. Finance closes in ten minutes. Find out why the scheduled export never started.
+  ru: Нет файла расчётов за 05:55. Через десять минут закрывается смена бухгалтерии. Почему экспорт не запустился?
+metric:
+  en: Missing files
+  ru: Нет файлов
+fail: bucket=settlements latest=05:50 expected=05:55 MISSING
+pass: |-
+  Job/export-0555 Complete 1/1
+  bucket=settlements latest=05:55 copies=1 checksum=OK rows=924
+restored:
+  en: Job complete. One file for 05:55, all 924 rows, checksum valid.
+  ru: Job завершилась. За 05:55 ровно один файл, все 924 строки и верная контрольная сумма.
+scale:
+  en: Scaling the file watcher cannot start a scheduled Job.
+  ru: Реплики наблюдателя не запускают задания CronJob.
+docs: https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/
+nights:
+  - cmd: describe cronjob export
+    label:
+      en: Schedule
+      ru: Расписание
+    healthy: "Schedule: 50,55 * * * *\nSuspend: False\nConcurrency Policy: Forbid\nStarting Deadline Seconds: 600"
+    fault: "Schedule: 50,55 * * * *\nSuspend: True\nConcurrency Policy: Forbid\nStarting Deadline Seconds: 600"
+    log: tick=05:55 skipped reason=Suspended
+    signal: suspended
+    key: cron.suspend
+    broken: "true"
+    desired: "false"
+    fix:
+      en: Resume the export CronJob.
+      ru: Возобновить CronJob export.
+    clue:
+      en: The export has suspend=true with a 600s deadline.
+      ru: "У export стоит suspend=true, окно запуска 600 секунд."
+    impact:
+      en: The watcher recorded a skipped 05:55 tick.
+      ru: Наблюдатель зафиксировал пропуск запуска в 05:55.
+    headline:
+      en: CronJob suspended
+      ru: CronJob приостановлен
+    cause:
+      en: A maintenance pause outlived the release.
+      ru: После обслуживания забыли возобновить CronJob.
+    prevent:
+      en: Check suspend in the release diff and alert on a missing successful run.
+      ru: Проверяй suspend при релизе и следи за временем последнего успешного запуска.
+    hint:
+      en: "Check if the scheduler is allowed to start a Job, then read the watcher log."
+      ru: "Проверь, разрешён ли запуск по расписанию, и прочитай лог наблюдателя."
+  - cmd: get jobs
+    label:
+      en: Active jobs
+      ru: Задания
+    healthy: "NAME           STATUS     COMPLETIONS   AGE\nexport-0550    Complete   1/1           10m"
+    after: "NAME           STATUS     COMPLETIONS   AGE\nexport-0555    Complete   1/1           1m"
+    fault: "NAME           STATUS     COMPLETIONS   AGE\nexport-0550    Running    0/1           10m"
+    log: "05:55 Forbid export-0550 upload done, cleanup hung"
+    signal: overlap_blocked
+    key: recovery.reconcileStuckJob
+    broken: "false"
+    desired: "true"
+    fix:
+      en: Check the prior upload, stop the stalled Job and reconcile the missing slot once.
+      ru: Проверить прошлую загрузку, остановить зависшую Job и обработать пропуск один раз.
+    clue:
+      en: The previous Job was still active ten minutes after it started.
+      ru: Предыдущий Job работает уже десять минут.
+    impact:
+      en: Forbid blocked 05:55 after cleanup stalled on a committed upload.
+      ru: "Файл загружен, очистка зависла. Forbid заблокировал запуск в 05:55."
+    headline:
+      en: Forbid skipped the next run
+      ru: Forbid пропустил запуск
+    cause:
+      en: Cleanup kept the previous Job active under Forbid.
+      ru: Из-за зависшей очистки Forbid запретил следующий запуск.
+    prevent:
+      en: "Bound cleanup time, keep exports idempotent and watch the oldest active Job."
+      ru: "Ограничь время очистки, сделай экспорт идемпотентным и следи за возрастом активных Job."
+    hint:
+      en: Compare the active Job age with the schedule. Check the log for an overlap.
+      ru: Сравни возраст Job с интервалом запуска. Найди в логе причину пропуска.

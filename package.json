@@ -1,9 +1,11 @@
 {
   "name": "kube-after-dark",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "license": "MIT",
   "scripts": {
-    "build": "tailwindcss -i src/input.css -o docs/assets/style.css --minify",
+    "incidents": "bun scripts/incidents.mjs",
+    "build": "bun scripts/incidents.mjs && tailwindcss -i src/input.css -o docs/assets/style.css --minify",
     "watch": "tailwindcss -i src/input.css -o docs/assets/style.css --watch"
   },
   "devDependencies": {

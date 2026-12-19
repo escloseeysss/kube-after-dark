@@ -7,6 +7,7 @@ const replaySessions = new Map();
 let activeMode = "practice";
 let daily = null;
 let friend = null;
+let handoff = null;
 let interview = null;
 let challenge = null;
 let senior = false;
@@ -16,13 +17,14 @@ const savedLines = 100;
 let canSave = true;
 
 function selectMode(mode, pinned = "", version) {
-  if (run && mode === activeMode) {
+  if (run && mode === activeMode && !handoff) {
     if (friend && friendLink.key(friend) === friendLink.key(pinned)) return slotById(friend.id);
     if (!challenge || (daily && pinned === daily.pinned && (!pinned || daily.version === version)
         && (daily.archive || daily.day === dailyCalendar.day()))) return;
   }
   activeMode = mode;
-  senior = mode !== "practice";
+  handoff = mode === "handoff" ? pinned : null;
+  senior = handoff ? handoff.senior : mode !== "practice";
   daily = mode === "daily" ? loadDaily(pinned, version) : null;
   friend = mode === "friend" ? pinned : null;
   interview = null;
@@ -31,6 +33,7 @@ function selectMode(mode, pinned = "", version) {
     return loadInterview();
   }
   challenge = friend || daily;
+  if (handoff) return loadHandoff(handoff);
   if (challenge) {
     if (friend || daily.archive) {
       progressKey = friend ? "kad:friend:" + friendLink.key(friend) + ":" : "kad:replay:v" + daily.version + ":" + daily.day + ":";
@@ -54,6 +57,7 @@ function showSaveNotice() {
   $("#save-notice").textContent = canSave
     ? interview ? text("Попытка сохраняется в этом браузере. Перезагрузка и смена режима не останавливают таймер.",
       "Your attempt is saved in this browser. Reloading or switching modes does not pause the clock.")
+    : handoff ? text("Эта смена сохраняется отдельно в этом браузере.", "This handoff is saved separately in this browser.")
     : friend ? text("Прогресс вызова сохраняется отдельно в этом браузере.", "This challenge is saved separately in this browser.")
     : daily?.archive ? text("Тренировка сохраняется отдельно и не влияет на серию.", "Replay progress is saved separately and does not affect your streak.")
     : daily ? text("Дни и результаты сохраняются в этом браузере.", "Days and results are saved in this browser.")
@@ -149,7 +153,8 @@ function readShift(slot, data) {
       const {command, check, after = false, recovered = false} = entry;
       if (typeof after !== "boolean" || typeof recovered !== "boolean" || (after && shift.phase === "inspect")) return;
       const result = shift.read(command, after || recovered);
-      if (!result || result.check !== check) return;
+      // Older saves logged equivalent recovery reads as observations.
+      if (!result || (result.check !== check && !(after && !recovered && check === undefined))) return;
       if (recovered && (shift.phase !== "done" || check !== shift.night.verify)) return;
       shift.log.push({check, command, after, recovered});
     }

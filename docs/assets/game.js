@@ -37,8 +37,10 @@ class Shift {
   read(command, after = this.phase !== "inspect") {
     const {pair, index, night} = this;
     const result = clusterCommand({pair, index, night, phase: after ? "verify" : "inspect"}, command);
-    // Guided recovery requires the specific check shown in the prompt.
-    if (after && result && lookupCommand(pair, command) !== night.verify) return {output: result.output};
+    // Accept equivalent commands only when they show the full verification evidence.
+    if (after && result && (result.check !== night.verify || result.output !== night.recovered)) {
+      return {output: result.output};
+    }
     return result;
   }
 

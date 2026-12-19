@@ -5,8 +5,10 @@ const os = require("node:os");
 const path = require("node:path");
 const {lab, shifts, traces, cycle, step, writeDashboards, exposition, exportMetrics} = require("../monitoring/lab.cjs");
 
-test("all eight Grafana exports select the right service, night and datasource in both languages", () => {
-  assert.equal(shifts.length, 8);
+const {community, total} = require("./roster.cjs");
+
+test("all Grafana exports select the right service, night and datasource in both languages", () => {
+  assert.equal(shifts.length, total);
   for (const shift of shifts) {
     for (const lang of ["en", "ru"]) {
       const board = JSON.parse(JSON.stringify(lab.grafanaDashboard({...shift, phase: "inspect"}, lang)));
@@ -38,7 +40,9 @@ test("the provisioned boards cover every exported gauge throughout a complete re
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "kad-grafana-"));
   t.after(() => fs.rmSync(directory, {recursive: true}));
   writeDashboards(directory);
-  assert.deepEqual(fs.readdirSync(directory).sort(), ["kad-checkout.json", "kad-ledger.json", "kad-rollout.json", "kad-worker.json"]);
+  assert.deepEqual(fs.readdirSync(directory).sort(), [
+    "checkout", "ledger", "rollout", "worker", ...community.map(pair => pair.id)
+  ].sort().map(id => "kad-" + id + ".json"));
   const dashboards = shifts.map(shift => JSON.parse(fs.readFileSync(
     path.join(directory, "kad-" + shift.pair.id + ".json"), "utf8")));
   for (let frame = 0; frame < cycle; frame++) {
@@ -52,7 +56,7 @@ test("the provisioned boards cover every exported gauge throughout a complete re
       assert.ok(Number.isFinite(Number(raw)));
       samples.set(selector, Number(raw));
     }
-    assert.equal(output.match(/^# TYPE .* gauge$/gm).length, 16);
+    assert.equal(output.match(/^# TYPE .* gauge$/gm).length, total * 2);
     for (const [i, dashboard] of dashboards.entries()) {
       const trace = traces[i];
       const point = Math.min(frame, trace.minutes.length - 1);

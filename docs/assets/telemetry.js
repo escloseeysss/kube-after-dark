@@ -7,7 +7,7 @@ const telemetryApps = {
 const telemetryRestored = shift => shift.phase === "verify" || shift.phase === "done";
 
 function telemetryGuide(pair) {
-  const apps = telemetryApps[pair.id].join(", ");
+  const apps = (telemetryApps[pair.id] || [pair.id]).join(", ");
   const queries = 'promql METRIC · avg(METRIC{app="…"}) · sum by (app) (METRIC) · avg_over_time(METRIC[5m])\nloki {app="…"} [|= "…"]';
   return {
     ru: "Для проверки сервиса прочитай целевую метрику через metrics или promql.\nmetrics — показатели и цель · app = " + apps + "\n" + queries,
@@ -22,19 +22,30 @@ function monitorSnapshot(shift) {
   const restored = telemetryRestored(shift);
   const [hour, minute] = pair.time.split(":").map(Number);
   const alert = samples.length - 1;
-  const deploy = alert - {checkout: 4, worker: 6, rollout: 13, ledger: 5}[id];
+  const deploy = alert - (pair.extra ? 5 : {checkout: 4, worker: 6, rollout: 13, ledger: 5}[id]);
   const change = restored ? alert + 1 : null;
-  const extra = restored ? {checkout: 1, worker: 5, rollout: 3, ledger: 2}[id] : 0;
+  const extra = restored ? (pair.extra ? 2 : {checkout: 1, worker: 5, rollout: 3, ledger: 2}[id]) : 0;
   const minutes = Array.from({length: samples.length + extra}, (_, i) => hour * 60 + minute - alert + i);
   const panels = [];
   const series = [];
+  let trace;
   function panel(expr, ru, en, unit, app, ...rows) {
     panels.push({expr, title: {ru, en}, unit});
     for (const [labels, values, recovery] of rows) {
       series.push({name: expr, labels: {app, namespace, ...labels}, values: values.concat(recovery.slice(0, extra)), unit});
+      if (values === samples) trace = series.at(-1);
     }
   }
-  if (id === "checkout") {
+  if (pair.extra) {
+    const {label} = pair.metric;
+    panel(id + "_failure_percent", label.ru, label.en, "%", id, [{}, samples, [0, 0]]);
+    panel(id + "_ready_replicas", "Готовые реплики", "Ready replicas", "", id, [{}, samples.map(() => 2), [2, 2]]);
+    pair.extra.signals.forEach((name, n) => {
+      const {ru, en} = pair.commands[n + 1].label;
+      panel(id + "_" + name, ru + " · сбой", en + " · failure", "", id,
+        [{}, samples.map((_, i) => Number(index === n && i > deploy)), [0, 0]]);
+    });
+  } else if (id === "checkout") {
     const traffic = samples.map((pct, i) => pct === 100 ? 60 : pct ? 100 : 48 + i % 7);
     const failures = samples.map((pct, i) => traffic[i] * pct / 100);
     panel("checkout_http_503_percent", "Ошибки HTTP 503", "HTTP 503 errors", "%", "gateway",
@@ -90,13 +101,18 @@ function monitorSnapshot(shift) {
       [{kind: "used"}, samples.map(() => 6), [8, 8, 6]],
       [{kind: "quota"}, samples.map(() => index ? 8 : 7), [8, 8, 8]]);
   }
-  return {minutes, alert, deploy, change, series, panels};
+  return {minutes, alert, deploy, change, series, panels, trace};
 }
 
 function serviceSignal(shift, snapshot = monitorSnapshot(shift)) {
   const [primary, a, b] = snapshot.series;
   const value = primary.values.at(-1) + primary.unit;
   const base = {name: primary.name, value};
+  if (shift.pair.extra) {
+    return {...base, label: shift.pair.metric.label, target: "0%", detail: {
+      ru: "Готовых реплик · " + a.values.at(-1), en: "Ready replicas · " + a.values.at(-1)
+    }};
+  }
   if (shift.pair.id === "checkout") {
     const orders = a.values.at(-1);
     return {...base, label: {ru: "HTTP 503", en: "HTTP 503"}, target: "0%",
@@ -205,7 +221,7 @@ function telemetryLogs(shift, query) {
   if (!match) return null;
   const selector = telemetryLabels(match[1]);
   const app = selector?.get("app");
-  if (!telemetryApps[shift.pair.id].includes(app) ||
+  if (!(telemetryApps[shift.pair.id] || [shift.pair.id]).includes(app) ||
       [...selector.keys()].some(key => key !== "app" && key !== "namespace") ||
       (selector.has("namespace") && selector.get("namespace") !== shift.pair.namespace)) return null;
   return workloadLogs(shift, app, {filter: match[2]});
@@ -215,7 +231,10 @@ function workloadLogs(shift, app, {filter, tail}) {
   const up = telemetryRestored(shift);
   const {outputs, recovered} = shift.night;
   let logs, evidence;
-  if (app === "gateway") {
+  if (shift.pair.extra) {
+    logs = up ? recovered : outputs[3];
+    evidence = /ERROR /;
+  } else if (app === "gateway") {
     logs = up ? recovered : outputs[4];
   } else if (app === "checkout") {
     logs = outputs[3].replace(/^Found .*\n/, "");

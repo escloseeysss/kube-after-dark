@@ -1,0 +1,91 @@
+id: pager
+namespace: alerts
+ticket: 17
+time: 06:40
+severity: SEV1
+terrain: ledger
+tag: Pager
+title:
+  en: Silent Pager
+  ru: Пейджер молчит
+alert:
+  en: Prometheus shows a firing critical alert. The on-call phone is silent. Trace the canary through Alertmanager.
+  ru: В Prometheus горит критический алерт. Телефон дежурного молчит. Проследи путь тестового сигнала через Alertmanager.
+metric:
+  en: Missed pages
+  ru: Потери оповещений
+fail: Watchdog severity=critical ack=timeout
+pass: Watchdog severity=critical receiver=oncall ack=202
+restored:
+  en: The on-call receiver acknowledged the synthetic page.
+  ru: Получатель oncall подтвердил тестовое уведомление.
+scale:
+  en: More alert probes still use the same routing tree.
+  ru: Дополнительные пробы пойдут по тому же дереву маршрутов.
+docs: https://prometheus.io/docs/alerting/latest/configuration/
+nights:
+  - cmd: describe configmap routes
+    label:
+      en: Routing tree
+      ru: Маршруты
+    healthy: "default: archive\nmatch: severity=critical\nreceiver: oncall"
+    fault: "default: archive\nmatch: severity=crit\nreceiver: oncall"
+    log: Watchdog severity=critical matched fallback receiver=archive
+    signal: route_fallback
+    key: route.severity
+    broken: crit
+    desired: critical
+    fix:
+      en: Match the exact severity label critical.
+      ru: Задать точное совпадение severity=critical.
+    clue:
+      en: The route matched only severity=crit.
+      ru: Маршрут ожидает только severity=crit.
+    impact:
+      en: The critical alert fell through to archive.
+      ru: Сигнал critical ушёл в архив по умолчанию.
+    headline:
+      en: Alert fell through to archive
+      ru: Алерт ушёл в архив
+    cause:
+      en: The route expected a shortened severity label.
+      ru: Маршрут ожидал сокращённую метку важности.
+    prevent:
+      en: Test the routing tree against real label sets before deploying it.
+      ru: Перед релизом проверяй маршруты на реальных наборах меток.
+    hint:
+      en: Compare the route matcher with the labels logged by the probe.
+      ru: Сверь условие маршрута с метками из лога пробы.
+  - cmd: logs deploy/alertmanager
+    label:
+      en: Delivery logs
+      ru: Доставка
+    healthy: "level=info msg=Reloaded\nreceiver=archive status=success"
+    after: "level=info receiver=oncall\nPOST /v2/notify: HTTP 202"
+    fault: "level=warn receiver=oncall\nPOST /v1/notify: HTTP 404"
+    log: "Watchdog receiver=oncall URL=/v1/notify, expected /v2/notify"
+    signal: webhook_error
+    key: oncall.path
+    broken: /v1/notify
+    desired: /v2/notify
+    fix:
+      en: Move the oncall webhook to /v2/notify.
+      ru: Переключить вебхук oncall на /v2/notify.
+    clue:
+      en: Alertmanager reached oncall and received HTTP 404.
+      ru: Alertmanager дошёл до oncall и получил HTTP 404.
+    impact:
+      en: The probe recorded the retired v1 webhook.
+      ru: Проба зафиксировала вызов отключённого вебхука v1.
+    headline:
+      en: Webhook returned 404
+      ru: Вебхук вернул 404
+    cause:
+      en: Notifications targeted a retired endpoint.
+      ru: Уведомления шли на отключённый адрес.
+    prevent:
+      en: Run an end-to-end test page after a webhook migration and alert on delivery failures.
+      ru: После миграции проверяй весь путь и отслеживай ошибки доставки.
+    hint:
+      en: "Compare delivery status and the probe's expected path."
+      ru: Сопоставь статус доставки с ожидаемым путём из лога пробы.
