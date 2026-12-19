@@ -6,6 +6,8 @@
 @import "./senior.css";
 @import "./monitoring.css";
 @import "./daily.css";
+@import "./friend.css";
+@import "./interview.css";
 @source "../docs/index.html";
 
 @font-face {
@@ -133,6 +135,26 @@
     transform: scaleX(1);
   }
   .help-icon { display: none }
+  .star-line:not([hidden]) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
+    padding: .5rem var(--inset);
+    border-top: var(--line);
+    font-size: clamp(.83rem, 1vw, 1.04rem);
+    color: var(--muted);
+  }
+  .star-line a {
+    display: inline-flex;
+    gap: .55rem;
+    align-items: center;
+    min-height: 44px;
+    color: #d4d4d8;
+    font-weight: 600;
+  }
+  .star-line .outbound { color: var(--muted) }
+  :is(.star-line a, .nav-github):focus-visible .star-icon { color: var(--color-signal) }
   .langs { gap: .46rem; color: var(--color-steel); font-size: .8125rem; line-height: 1 }
   .langs button { min-height: 44px; padding: 0 .16rem; color: #92929c }
   .langs [aria-pressed="true"] { color: var(--color-paper) }
@@ -372,11 +394,15 @@
     .nav-link:hover, .langs button:hover, .case:hover, .shift-link:hover { color: var(--color-paper) }
     .nav-link:hover span::after { transform: scaleX(1) }
     .shift-link:hover .shift-bars i:not(.working) { background: #cbcbcf }
-    .nav-link:hover svg { transform: translate(2px,-2px) }
+    .nav-link:not(.nav-github):hover svg, .star-line a:hover .outbound { transform: translate(2px,-2px) }
+    .star-line a:hover { color: var(--color-paper) }
+    :is(.nav-github, .star-line a):hover .star-icon { color: var(--color-signal); fill: currentColor }
     .arrows button:hover, .guide button:hover { background: var(--color-paper); color: var(--color-ink) }
     .cta:hover::after { opacity: .55; transform: scale(1) }
   }
   @media (prefers-reduced-motion: no-preference) {
+    .star-line svg, .star-line a { transition: color .18s, transform .18s var(--settle) }
+    :is(.nav-github, .star-line a):active .star-icon { transform: scale(.85) }
     .brief .eyebrow, #title, #summary, .launch, .upper, .lower { animation: settle .48s var(--settle) backwards }
     #title { animation-delay: .05s }
     #summary, .lower { animation-delay: .105s }
@@ -428,6 +454,9 @@
     .marker.left .reading { right: 65px }
     .leader { height: 32px; width: 57px }
   }
+  @media (min-width: 53.01rem) and (max-width: 63rem) {
+    .scenarios .case { flex-direction: column; align-items: start; justify-content: center; gap: .22rem }
+  }
   @media (max-width: 53rem) {
     :root { --pad: clamp(1.25rem,5vw,2.5rem) }
     .frame { width: calc(100% - 2rem); grid-template-rows: 4.4rem 1fr 5.5rem }
@@ -455,7 +484,7 @@
     .hint { display: none }
   }
   @media (max-width: 39.99rem) {
-    .replay { left: 48% }
+    .replay { left: max(48%, 10.25rem) }
     .sample-strip { width: 5.35rem }
     .coords > span { display: none }
     .coords svg { width: 16px; height: 16px }
@@ -466,6 +495,8 @@
     .nav-link { font-size: .81rem }
     .nav-link svg { width: 13px }
     .nav-link .help-icon { display: block; width: 20px }
+    .nav-github .star-icon { width: 18px; height: 18px }
+    .star-line:not([hidden]) { padding-block: .75rem .35rem; flex-direction: column; align-items: start }
     .langs { font-size: .72rem; gap: .15rem }
     .brief { padding-block: clamp(1.65rem, 4svh, 2.75rem) }
     #title { font-size: clamp(2.5rem,11.2vw,4rem) }
@@ -487,7 +518,8 @@
     .target i { width: 6px; height: 6px }
     .switcher { grid-template-columns: 1fr }
     .switch-head { display: none }
-    .case { font-size: .91rem; gap: .1rem }
+    .case { font-size: clamp(.8rem,3.6vw,.95rem); gap: .1rem }
+    .scenarios { gap: .6rem; padding-inline: 1.15rem }
     .case .micro { font-size: .64rem }
     .case:focus-visible { outline-offset: -2px }
     .nav-link, .langs button { position: relative }

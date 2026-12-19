@@ -1,9 +1,9 @@
 @layer daily {
-  .daily :is(#journal, .switcher, .monitor-picker svg), #results[hidden],
+  :is(.daily, .friend, .interview) :is(#journal, .switcher, .monitor-picker svg), #results[hidden],
   #daily[hidden], #daily-strip[hidden] { display: none }
-  .daily .monitor-picker, .daily .monitor-picker select { cursor: default }
-  .daily .monitor-night { border-color: transparent; padding: 0 }
-  .daily .monitor-picker { pointer-events: none }
+  :is(.daily, .friend, .interview) .monitor-picker, :is(.daily, .friend, .interview) .monitor-picker select { cursor: default }
+  :is(.daily, .friend, .interview) .monitor-night { border-color: transparent; padding: 0 }
+  :is(.daily, .friend, .interview) .monitor-picker { pointer-events: none }
   .day-mobile-streak { display: none }
   #daily-remaining { text-align: right; white-space: nowrap }
   #daily-remaining .countdown { display: inline; color: var(--color-paper); font-size: 1em; margin-left: .5em }
@@ -20,6 +20,23 @@
   .daily-dial { color: #9e9ea7; width: clamp(2.45rem,3.7vw,4rem) }
   .day-arc { color: var(--color-signal) }
   .daily-clock { border-right: var(--line) }
+  .daily .replay-note, body.daily-replay :is(.day-mobile-streak, .daily-clock, .daily-week, .daily-chain, .daily-stats) { display: none }
+  .daily-replay #daily-strip, .daily-replay .day-foot { grid-template-columns: 1fr }
+  .daily-replay #daily-strip .replay-note, .daily-replay .day-split .replay-note {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: .8rem var(--inset, var(--pad));
+    color: var(--muted);
+    font-size: clamp(.8rem, 1.05vw, 1.1rem);
+  }
+  .daily-replay .day-split .replay-note { justify-content: center; align-items: start; border-right: var(--line) }
+  .replay-note button { min-height: 44px; white-space: nowrap; color: var(--color-paper) }
+  .replay-note button:is(:hover, :focus-visible) { color: var(--color-signal) }
+  @media (max-width: 39.99rem) {
+    .daily-replay .day-split .replay-note { flex-direction: row; align-items: center; gap: .5rem; border-right: 0; border-bottom: var(--line) }
+  }
   .countdown { display: block; font-size: clamp(1.15rem,1.85vw,2rem); letter-spacing: -.055em; line-height: 1.5 }
   .daily-chain { border-left: var(--line); white-space: nowrap }
   .streak { font-size: clamp(1.75rem,2.95vw,3.55rem); letter-spacing: -.06em; font-weight: 600; line-height: 1 }
@@ -59,7 +76,7 @@
   #daily {
     outline: none;
     display: grid;
-    grid-template-rows: auto 1fr 1fr auto;
+    grid-template-rows: auto 1fr 1fr auto auto;
     width: min(91.6%,112rem);
     min-height: 100svh;
     border-inline: var(--line);
@@ -71,7 +88,7 @@
   .day-head a, .trace-head a, #daily-copy { min-height: 44px; display: inline-flex; align-items: center; gap: .6em }
   .day-head time { margin-right: auto }
   .day-split, .day-foot { display: grid; grid-template-columns: var(--rail) minmax(0,1fr) }
-  .day-split > div, .day-split > dl { padding: clamp(2rem,5svh,4rem) var(--inset); display: flex; flex-direction: column; justify-content: center; gap: 1.1rem }
+  .day-split > div, .day-split > dl { padding: clamp(1rem,2.5svh,3rem) var(--inset); display: flex; flex-direction: column; justify-content: center; gap: 1rem }
   .day-score, .daily-stats { border-right: var(--line); min-width: 0 }
   #daily-title, #daily-goal { display: flex; gap: .85em; align-items: center }
   #daily-title::before, #daily-goal::before { content: ""; background: var(--color-signal); width: 7px; height: 7px }
@@ -98,7 +115,7 @@
   #daily-steps [aria-pressed=true] { color: var(--color-paper) }
   .trace-detail { display: grid; gap: .3rem; font-size: var(--day-note); border-left: 2px solid #ffffff35; padding-left: 1rem; min-height: 4.75em; align-content: start }
   #daily-line { color: #c3c3cd; font-size: .9em; overflow-wrap: anywhere }
-  .day-foot > div { padding: clamp(1.45rem,3.5svh,3rem) var(--inset) }
+  .day-foot > div { padding: clamp(1rem,2.65svh,3rem) var(--inset) }
   .day-foot .daily-clock { align-items: flex-start; flex-direction: column; gap: .25rem }
   #daily-card { background: var(--color-signal); color: var(--color-ink); display: inline-flex; align-items: center; justify-content: space-between; font-weight: 700 }
   @media (hover:hover) {
@@ -126,7 +143,7 @@
     .daily-stats .streak { font-size: 1.7rem }
   }
   @media (max-width: 39.99rem) {
-    #daily { width: calc(100% - 1.4rem); --inset: 1rem; grid-template-rows: auto auto 1fr auto }
+    #daily { width: calc(100% - 1.4rem); --inset: 1rem; grid-template-rows: auto auto 1fr auto auto }
     .daily .day-mobile-streak { display: inline; margin-left: auto }
     .day-mobile-streak .streak { font: inherit; color: var(--color-paper) }
     #daily-remaining .countdown { display: block }

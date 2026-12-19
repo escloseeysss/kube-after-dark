@@ -50,7 +50,7 @@ function drawScorecard(ctx, card, image) {
   let peak;
   if (image) {
     ctx.drawImage(image, 0, 0, 730, 370);
-    peak = [incidents[0].peak[0] * .73, incidents[0].peak[1] * 370 / 650];
+    peak = [card.peak[0] * .73, card.peak[1] * 370 / 650];
   } else {
     peak = drawCardRidges(ctx);
   }
@@ -82,7 +82,7 @@ function drawScorecard(ctx, card, image) {
   label(state, 1134, 55, mono, paper, "right");
   rect(1110 - ctx.measureText(state).width, 43, 10, 10, orange);
 
-  label(card.heading.toUpperCase(), 66, 153);
+  label(card.heading.toUpperCase(), 66, 153, mono, steel, "left", 339);
   label(card.points, 56, 277, font(153), paper, "left", 247);
   label("/ " + card.maximum, 406, 271, '400 31px "Space Mono", monospace', steel, "right");
   const ratio = card.points / card.maximum;
@@ -112,7 +112,17 @@ function drawScorecard(ctx, card, image) {
   ctx.lineWidth = 3;
   ctx.strokeStyle = orange;
   ctx.stroke();
-  label("escloseeysss.github.io/kube-after-dark/" + card.query, 1134, 589, mono, paper, "right");
+  const linkFont = '400 16px "Space Mono", monospace';
+  const space = 1134 - x - 65;
+  const query = card.link.indexOf("?");
+  ctx.font = linkFont;
+  if (query > 0 && ctx.measureText(card.link).width > space) {
+    const parts = [card.link.slice(0, query), card.link.slice(query)];
+    const width = Math.min(space, Math.max(...parts.map(part => ctx.measureText(part).width)));
+    parts.forEach((part, i) => label(part, 1134 - width, 575 + i * 26, linkFont, paper, "left", width));
+  } else {
+    label(card.link, 1134, 589, linkFont, paper, "right", space);
+  }
 }
 
 const cardPreview = $("#card-preview");
@@ -138,19 +148,19 @@ $("#result-card").onclick = () => {
     stats: Array.from(all(".result-stats dt"), (dt, i) => [dt.textContent, values[i]]),
     totals: Array.from(all(".result-night"), group =>
       [group.querySelector(".result-caption span").textContent, group.querySelector(".subtotal").textContent]),
-    query: senior ? "?mode=senior" : "", art: terrainImages[0].dataset.src,
+    art: terrainImages[selected].dataset.src, peak: incidents[selected].peak,
     file: (senior ? "senior-" : summaryPreview ? "example-" : "") + sheet.points
   });
 };
 
 function openDailyCard({day, points, commands, par, streak, misses}) {
   return previewCard({
-    title: "Daily Challenge · " + day, state: "Daily Challenge", heading: text("Итог дня", "Daily score"),
-    points, maximum: 100, query: "?mode=daily", file: "daily-" + day,
+    title: dailyLabel() + " · " + day, state: dailyLabel(), heading: text("Итог дня", "Daily score"),
+    points, maximum: 100, file: "daily-" + day,
     stats: [
       [text("Команды", "Commands"), pad(commands)],
       [text("Неверные правки", "Wrong fixes"), pad(misses)],
-      [text("Дней подряд", "Streak in days"), pad(streak)]
+      daily.archive ? [text("Цель", "Target"), pad(par)] : [text("Дней подряд", "Streak in days"), pad(streak)]
     ],
     totals: [
       ["UTC", day],
@@ -159,7 +169,28 @@ function openDailyCard({day, points, commands, par, streak, misses}) {
   });
 }
 
+function openFriendCard(spec, points, commands) {
+  const {scene, ticket, index, number} = slotById(spec.id);
+  const title = text("Вызов другу", "Challenge a Friend") + " · " + ticket;
+  const comparison = spec.points === null ? [
+    [text("Цель по командам", "Command target"), pad(spec.par)],
+    [text("Неверные правки", "Wrong fixes"), pad((scoring.maximum - points) / scoring.mistake)]
+  ] : [
+    [text("Баллы друга", "Friend’s score"), spec.points + " / " + scoring.maximum],
+    [text("Команды друга", "Friend’s commands"), pad(spec.par)]
+  ];
+  return previewCard({
+    title, state: title, heading: friendVerdict(spec, points, commands),
+    points, maximum: scoring.maximum, file: "friend-" + spec.id + "-" + spec.day,
+    stats: [[text("Мои команды", "My commands"), pad(commands)], ...comparison],
+    totals: [["UTC", spec.day], [scene.service, text("Ночь ", "Night ") + pad(number)]],
+    art: terrainImages[index].dataset.src, peak: scene.peak,
+    link: friendReplyURL(spec, points, commands)
+  });
+}
+
 async function previewCard(card) {
+  card.link = (card.link || drillURL()).replace("https://", "");
   activeCard = card;
   $("#card-title").textContent = card.title;
   $("#card-download span").textContent = text("Скачать PNG", "Download PNG");
@@ -185,7 +216,7 @@ async function previewCard(card) {
     if (activeCard !== card || !cardPreview.open) return;
     cardDownload.download = "kube-after-dark-" + card.file + "-" + language + ".png";
     cardDownload.href = cardImage.src = URL.createObjectURL(png);
-    cardImage.alt = [card.state, card.points + "/" + card.maximum,
+    cardImage.alt = [card.state, card.heading, card.points + "/" + card.maximum,
       ...card.stats.concat(card.totals).map(row => row.join(" "))
     ].join(" · ");
     cardStatus.hidden = true;

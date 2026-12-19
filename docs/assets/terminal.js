@@ -42,9 +42,9 @@ function promptLine(command) {
 function printOutput(parent, value) {
   const result = node("pre", "result");
   if (/^(NAME |LAST SEEN |REVISION |ID )/.test(value)) result.classList.add("columns");
-  const tokens = value.split(/\b(Running|Ready|201|CrashLoopBackOff|503|Warning|OOMKilled|BackOff|FailedCreate|FailedScheduling|ProgressDeadlineExceeded)\b/g);
+  const tokens = value.split(/\b(Running|Ready|201|accepting connections|NXDOMAIN|i\/o timeout|no response|CrashLoopBackOff|503|Warning|OOMKilled|BackOff|FailedCreate|FailedScheduling|ProgressDeadlineExceeded)\b/g);
   tokens.forEach((part, i) => {
-    const css = ["Running", "Ready", "201"].includes(part) ? "healthy" : "warning";
+    const css = ["Running", "Ready", "201", "accepting connections"].includes(part) ? "healthy" : "warning";
     result.append(i % 2 ? node("strong", css, part) : part);
   });
   parent.append(result);
@@ -112,7 +112,7 @@ function makeRecord(entry) {
     prompt.append(node("span", "found micro", recovered ? text("Проверено", "Verified") : text("Улика", "Evidence")));
   }
   el.append(prompt);
-  printOutput(el, recovered ? problem.recovered : diagnosticOutput(problem, check, cmd));
+  printOutput(el, run.read(cmd, Boolean(recovered || entry.after)).output);
   return el;
 }
 
@@ -125,9 +125,22 @@ function drawLog(append = false) {
   logView.scrollTop = logView.lastElementChild.offsetTop;
 }
 
+const inventory = [
+  {cmd: "get svc", label: {en: "Services", ru: "Сервисы"}},
+  {cmd: "get pods -o wide", label: {en: "Pod IPs and nodes", ru: "IP и узлы подов"}},
+  {cmd: "get deploy", label: {en: "Deployments", ru: "Деплойменты"}},
+  {cmd: "get rs", label: {en: "ReplicaSets", ru: "Наборы реплик"}},
+  {cmd: "get events", label: {en: "Events", ru: "События"}},
+  {cmd: "get nodes", label: {en: "Nodes", ru: "Узлы"}}
+];
+
+function extraCommands() {
+  return inventory.filter(item => !run.pair.commands.some(check => check.cmd === item.cmd));
+}
+
 function commandList() {
   const list = node("div", "command-list");
-  run.pair.commands.forEach(({cmd}, i) => {
+  [...run.pair.commands, ...extraCommands()].forEach(({cmd}, i) => {
     if (run.phase === "verify" && i !== run.night.verify) return;
     const button = node("button", "", "kubectl " + cmd);
     button.type = "button";
@@ -216,7 +229,8 @@ function renderStage() {
     $("#phase-message").textContent = problem.cause[language];
   }
   renderPostmortem();
-  if (daily) renderDaily();
+  if (interview) renderInterview();
+  else if (challenge) renderChallenge();
   else renderResults();
   renderMonitoring();
 }
@@ -273,9 +287,9 @@ function afterCommand(command, firstCheck = null) {
   recordProgress();
   if (firstCheck !== null) $('#quick-checks [data-check="' + firstCheck + '"]')?.classList.add("just-checked");
   if (run.phase === "done") {
-    if (!daily) saveBestScore(run);
+    if (!challenge) saveBestScore(run);
     if (panel.classList.contains("wide")) expandConsole(false);
-    navigate("postmortem");
+    navigate(interview ? "interview" : "postmortem");
     return;
   }
   if (narrow()) panel.scrollIntoView({block: "nearest"});
@@ -290,6 +304,7 @@ function remember(command) {
 }
 
 function clearOutput() {
+  if (interview && !interviewAcceptsCommands()) return;
   if (run.phase === "done") return;
   run.log.length = 0;
   renderTip();
@@ -298,9 +313,27 @@ function clearOutput() {
   focusPrompt();
 }
 
+function practiceRead(raw) {
+  const result = run.read(raw);
+  if (!result) {
+    const prefix = diagnosticInput(run.pair, raw)?.split(/[ /]/, 2).join(" ");
+    const related = run.phase === "verify" ? $("#verify-preview").textContent
+      : prefix && completeCommand(run.pair, prefix, [...run.pair.commands, ...extraCommands()])[0];
+    $("#console-tip").textContent = related
+      ? text("Команда недоступна. Попробуй ", "Unsupported command. Try ") + related + text(" или help.", " or help.")
+      : text("Команда недоступна. Введи help для списка проверок.", "Unsupported command. Type help to see supported checks.");
+    input.select();
+    return;
+  }
+  if (result.check !== undefined) return diagnose(result.check, raw);
+  run.log.push({command: raw, after: run.phase === "verify"});
+  afterCommand(raw);
+}
+
 $("#command-form").addEventListener("submit", event => {
   event.preventDefault();
   if (daily && refreshDaily()) return;
+  if (interview && !interviewAcceptsCommands()) return;
   hideCompletions();
   if (run.phase === "done") return;
   const raw = input.value.trim();
@@ -316,23 +349,12 @@ $("#command-form").addEventListener("submit", event => {
     drawLog(true);
     recordProgress();
   } else if (senior) {
-    if (run.execute(raw)) {
-      if (daily) run.dailyCount = (run.dailyCount || 0) + 1;
-      return afterCommand(raw);
-    }
+    if (run.execute(raw)) return afterCommand(raw);
     $("#console-tip").textContent = raw.startsWith("helm ")
       ? text("Проверь релиз, ключ и значение в help helm.", "Check the release, key and value in help helm.")
       : text("Запрос вне симуляции. Синтаксис и ресурсы — в справке CLI.", "Unsupported query. See the CLI reference for syntax and resources.");
     input.select();
-  } else {
-    const index = lookupCommand(run.pair, raw);
-    if (index === -1) {
-      $("#console-tip").textContent = text("Команда недоступна. Введи help для списка проверок.", "Unsupported command. Type help to see supported checks.");
-      input.select();
-      return;
-    }
-    diagnose(index, raw);
-  }
+  } else practiceRead(raw);
 });
 
 function hideCompletions() {
@@ -347,6 +369,7 @@ function showCompletions() {
   if (senior || !raw || run.phase === "done") return hideCompletions();
   const items = completeCommand(run.pair, raw).filter(cmd =>
     run.phase !== "verify" || lookupCommand(run.pair, cmd) === run.night.verify);
+  if (!items.length && run.phase === "inspect") items.push(...completeCommand(run.pair, raw, extraCommands()));
   if (!items.length || (items.length === 1 && raw === items[0])) return hideCompletions();
   completion = {items, index: -1};
   const label = text("Команды", "Commands");
@@ -359,7 +382,7 @@ function showCompletions() {
     option.id = "candidate-" + i;
     option.setAttribute("role", "option");
     option.setAttribute("aria-selected", "false");
-    const check = run.pair.commands[lookupCommand(run.pair, cmd)];
+    const check = run.pair.commands[lookupCommand(run.pair, cmd)] || inventory.find(item => "kubectl " + item.cmd === cmd);
     option.append(node("code", "font-mono", cmd), node("span", "", check.label[language]));
     return option;
   }));
@@ -422,7 +445,7 @@ input.addEventListener("keydown", event => {
       return markCompletion(index + (event.key === "ArrowDown" ? 1 : -1));
     }
     if (event.key === "Enter") {
-      const fill = index < 0 ? lookupCommand(run.pair, input.value) < 0 : items[index] !== input.value;
+      const fill = index < 0 ? !run.read(input.value) : items[index] !== input.value;
       if (fill) {
         event.preventDefault();
         return insertCompletion(Math.max(index, 0));
@@ -483,7 +506,7 @@ function expandConsole(expanded) {
   panel.classList.toggle("wide", expanded);
   labelExpansion(expanded);
   renderTip();
-  for (const el of all("#top, #journal, #postmortem, #results, #daily, .inspector, .dispatch, .desk-foot")) el.inert = expanded;
+  for (const el of all("#top, #journal, #postmortem, #results, #daily, #interview, .inspector, .dispatch, .desk-foot")) el.inert = expanded;
   logView.scrollTop = logView.scrollHeight;
   if (expanded && run.phase !== "done") focusPrompt();
   else $("#expand").focus({preventScroll:true});
@@ -506,7 +529,7 @@ $("#get-hint").onclick = () => {
 };
 $("#verify-command").onclick = () => { if (!senior) diagnose(run.night.verify); };
 $("#restart").onclick = () => {
-  if (daily) return;
+  if (challenge) return;
   const reset = node("button", "restart-confirm", text("Начать заново", "Restart"));
   reset.onclick = () => {
     resetProgress(run.id);
@@ -535,7 +558,8 @@ document.addEventListener("click", event => {
     }
   } else if (check !== undefined || shortcut !== undefined) {
     if (dialog.open) dialog.close();
-    diagnose(Number(check ?? shortcut));
+    if (shortcut !== undefined) practiceRead(button.textContent);
+    else diagnose(Number(check));
     if (check !== undefined && narrow()) {
       $("#quick-checks [data-check='" + check + "']")?.focus({preventScroll: true});
     }

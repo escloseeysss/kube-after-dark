@@ -29,6 +29,10 @@ function bilingual(value, field, max) {
 
 function terminal(output, field) {
   text(output, field);
+  if (field.endsWith(" -- pg_isready")) {
+    assert.match(output, /^postgres?:5432 - (accepting connections|no response\ncommand terminated with exit code 2)$/);
+    return;
+  }
   const lines = output.trimEnd().split("\n");
   assert.ok(lines.length >= 3 && lines.length <= 10, `${field} must have 3–10 lines`);
   for (const line of lines) assert.ok(line.length <= 76, `${field} overflows the terminal: ${line}`);
@@ -65,7 +69,7 @@ for (const pair of pairs) {
     assert.equal(new Set(commands.map(c => c.cmd)).size, commands.length, "Duplicate command");
     for (const {cmd, label} of commands) {
       text(cmd, "cmd", 64);
-      assert.match(cmd, /^(get|describe|logs|top|events|rollout (status|history)|auth can-i)\s/);
+      assert.match(cmd, /^(?:(?:get|describe|logs|top|events|rollout (?:status|history)|auth can-i)\s|exec deploy\/ledger -- (?:pg_isready|nslookup postgres)$)/);
       assert.doesNotMatch(cmd, /[|;&\r\n]/);
       bilingual(label, cmd, 23);
     }
@@ -105,7 +109,7 @@ for (const pair of pairs) {
         else bilingual(message, `feedback[${j}]`, 125);
       }
       index(night.verify, commands, "verify");
-      terminal(night.recovered, "recovered");
+      terminal(night.recovered, "recovered " + commands[night.verify].cmd);
       assert.notEqual(night.outputs[night.verify].trim(), night.recovered.trim());
       bilingual(night.hint, "hint", 105);
       bilingual(night.cause, "cause", 200);

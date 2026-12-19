@@ -34,6 +34,14 @@ class Shift {
     return scoring.maximum - (this.hint ? scoring.hint : 0) - scoring.mistake * this.misses.size;
   }
 
+  read(command, after = this.phase !== "inspect") {
+    const {pair, index, night} = this;
+    const result = clusterCommand({pair, index, night, phase: after ? "verify" : "inspect"}, command);
+    // Guided recovery requires the specific check shown in the prompt.
+    if (after && result && lookupCommand(pair, command) !== night.verify) return {output: result.output};
+    return result;
+  }
+
   inspect(check) {
     if (!this.pair.commands[check] || this.phase === "done") return false;
     if (this.phase === "verify") {

@@ -1,0 +1,17 @@
+Every checkout request returns 503. All three pods are Ready.
+
+What would you type after kubectl get pods?
+
+I built Kube After Dark, a Kubernetes on-call game you can play in a browser. My favourite part is the second night. The pager shows the same alert, the pods look just as healthy, and the fix that worked yesterday won’t help.
+
+In Senior mode, you can inspect the release, change a Helm value and check the result in the simulated cluster. Then you have to show that customers can place orders again.
+
+Try both nights here. You won’t need a cluster or an account.
+https://escloseeysss.github.io/kube-after-dark/#checkout-1
+
+Which observation made you change your mind on night two? I’d love to hear your reasoning without giving away the fix.
+
+Source code and feedback
+https://github.com/escloseeysss/kube-after-dark
+
+#Kubernetes #SRE #DevOps

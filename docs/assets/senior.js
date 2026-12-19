@@ -10,6 +10,7 @@ class SeniorShift extends Shift {
     this.log = [];
     this.milestones = [];
     this.proofs = [];
+    this.commandCount = 0;
   }
 
   read(command, after = this.phase !== "inspect") {
@@ -23,6 +24,7 @@ class SeniorShift extends Shift {
     const after = this.phase === "verify";
     const result = this.read(command);
     if (!result) return false;
+    if (this.commandCount !== null) this.commandCount++;
     const {check, fix, signal, output} = result;
     const entry = {command, after};
     if (fix !== undefined) {
@@ -67,6 +69,8 @@ function readSenior(pair, index, data, limit) {
     if (!shift.execute(cmd)) return;
   }
   if (shift.phase !== data.phase || shift.milestones.length !== data.milestones.length) return;
+  // Older Senior saves lack a complete count. Never share a guess as a score.
+  shift.commandCount = Number.isSafeInteger(data.count) && data.count >= shift.milestones.length ? data.count : null;
   shift.history = data.history.filter(cmd => typeof cmd === "string" &&
     (seniorHelp.test(cmd) || cmd === "clear" || cmd === "history" || shift.read(cmd) || shift.read(cmd, false)));
   shift.log = [];

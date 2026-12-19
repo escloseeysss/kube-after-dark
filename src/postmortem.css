@@ -140,6 +140,24 @@
     overflow-wrap: anywhere;
   }
   .pm-step .pm-copy { max-width: 75ch }
+  #db-path { margin-top: 1rem; border-top: var(--line) }
+  #db-path figcaption { display: flex; align-items: center; font-size: var(--note) }
+  #db-path figcaption span { margin-right: auto; font-size: .87em }
+  #db-path button { color: var(--muted); padding-inline: .75em; min-height: 2.75rem; border-top: 1px solid transparent }
+  #db-path button:hover { color: var(--color-paper) }
+  #db-path button[aria-pressed=true] { color: var(--color-signal); border-color: currentColor }
+  #db-path ol { display: grid; grid-template-columns: 29% 41% 30%; padding-block: .5rem .25rem; font-size: clamp(.64rem, .94vw, 1rem) }
+  #db-path li { position: relative; padding-top: 1rem; color: #a9a9b3 }
+  #db-path li::before { content: ""; position: absolute; left: 0; top: 0; width: 6px; height: 6px; background: currentColor }
+  #db-path li:not(:last-child)::after { content: ""; position: absolute; left: 12px; right: 6px; top: 2.5px; border-top: 1px solid #ffffff52 }
+  #db-path li.failed::after { border-top-style: dashed }
+  #db-path strong { display: block; margin-top: .2rem; color: var(--color-paper); font-size: 1.1em }
+  #db-path .failed, #db-path .failed strong { color: var(--color-signal) }
+  #db-path .unreached { opacity: .55 }
+  #db-path .unreached::before { background: none; border: 1px solid }
+  @media (prefers-reduced-motion:no-preference) {
+    #db-path li, #db-path strong, #db-path button { transition: color .18s, opacity .18s, border-color .18s }
+  }
   #pm-fix { color: var(--color-paper) }
   .pm-drawer { margin-top: .9rem; border-block: var(--line) }
   .pm-drawer + .pm-drawer { border-top: 0; margin-top: 0 }
@@ -241,6 +259,8 @@
     .pm-step h3 { gap: .85rem }
     #pm-headline { font-size: 1.28rem }
     .pm-step .pm-copy { line-height: 1.52 }
+    #db-path figcaption { font-size: .75rem }
+    #db-path button { padding-inline: .52em }
     .pm-drawer summary { gap: .5rem }
     .pm-entry { margin-left: calc(-1 * var(--offset)); background: var(--color-ink); position: relative }
     .pm-entry .columns { font-size: .73rem }

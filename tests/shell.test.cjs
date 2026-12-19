@@ -15,7 +15,7 @@ for (const name of readdirSync(path.join(docs, "cases"))) {
   if (name.endsWith(".js")) load("cases/" + name);
 }
 const {lookupCommand: lookup, completeCommand: complete} = context;
-const {checkout, worker, rollout} = cases;
+const {checkout, worker, rollout, ledger} = cases;
 
 test("every menu entry round-trips with and without a namespace", () => {
   for (const pair of Object.values(cases)) {
@@ -23,11 +23,24 @@ test("every menu entry round-trips with and without a namespace", () => {
     assert.deepEqual(all, Array.from(pair.commands, c => "kubectl " + c.cmd));
     pair.commands.forEach(({cmd}, index) => {
       for (const raw of [cmd, all[index], "k -n " + pair.namespace + " " + cmd,
-        cmd + " --namespace=" + pair.namespace]) {
+        cmd.includes(" -- ") ? cmd.replace(" -- ", " --namespace=" + pair.namespace + " -- ") : cmd + " --namespace=" + pair.namespace]) {
         assert.equal(lookup(pair, raw), index, raw);
       }
     });
   }
+});
+
+test("ledger probes are exact recordings with a strict kubectl argument boundary", () => {
+  assert.equal(lookup(ledger, "describe networkpolicy/ledger-egress"), 2);
+  assert.equal(lookup(ledger, "k -n payments exec deployment/ledger -- pg_isready"), 4);
+  assert.equal(lookup(ledger, "exec deploy/ledger --namespace payments -- nslookup postgres"), 5);
+  for (const cmd of ["exec deploy/ledger -- pg_isready -n payments", "exec deploy/ledger pg_isready",
+    "exec pg_isready deploy/ledger", "exec deploy/other -- pg_isready", "exec deploy/ledger -- bash",
+    "exec deploy/ledger -- pg_isready && id", "exec deploy/ledger -- nslookup postgres --namespace payments"]) {
+    assert.equal(lookup(ledger, cmd), -1, cmd);
+  }
+  assert.deepEqual([...complete(ledger, "k exec deployment/ledger -- pg")], ["kubectl exec deploy/ledger -- pg_isready"]);
+  assert.deepEqual([...complete(ledger, "k describe networkpol")], ["kubectl describe netpol ledger-egress"]);
 });
 
 test("resource shortcuts, names, selectors and column flags stay distinct", () => {

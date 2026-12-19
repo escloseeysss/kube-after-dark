@@ -15,6 +15,10 @@ const impact = {
   rollout: {
     ru: "Обновление не продвигалось 13 минут. Все три реплики продолжали отдавать старые цены.",
     en: "The rollout stalled for 13 minutes. All three replicas kept serving the old prices."
+  },
+  ledger: {
+    ru: "После релиза ledger не смог записывать платежи в PostgreSQL. Все 100 транзакций за минуту завершились ошибкой, хотя Kubernetes показывал три готовые реплики.",
+    en: "After the release, ledger could no longer record payments in PostgreSQL. All 100 transactions in the last minute failed while Kubernetes reported three ready replicas."
   }
 };
 
@@ -40,7 +44,7 @@ function postmortemData(demo) {
     headline: local(summary.headline), cause: local(issue.cause),
     evidence: order.map(i => {
       const cmd = demo ? command(i) : run.commands.get(i) || command(i);
-      return {title: local(summary.evidence[i]), cmd, output: senior ? run.read(cmd, false).output : diagnosticOutput(issue, i, cmd)};
+      return {title: local(summary.evidence[i]), cmd, output: run.read(cmd, false).output};
     }),
     attempts: [...(demo ? summaryPreview?.get(id)?.misses ?? [] : run.misses)].map(i => ({
       title: local(pair.fixes[i]), feedback: local(issue.feedback[i])
@@ -57,7 +61,7 @@ function markdownReport(data) {
   const block = item => [item.title, "```text\n$ " + item.cmd + "\n" + item.output + "\n```"];
   const sections = [
     "# " + heading("#pm-title") + " · " + data.ticket + " — " + data.title,
-    [heading("#pm-state"), daily ? daily.day + " UTC" : data.cycle, heading("#pm-time"), scene.severity, scene.ns + "/" + scene.service].join(" · "),
+    [heading("#pm-state"), challenge ? challenge.day + " UTC" : data.cycle, heading("#pm-time"), scene.severity, scene.ns + "/" + scene.service].join(" · "),
     data.effect,
     "## " + heading('[data-text="pmCause"]'),
     data.headline, data.cause,
@@ -153,19 +157,47 @@ function nextIncident() {
   }
 }
 
+function renderDatabasePath(changed) {
+  const path = $("#db-path");
+  path.hidden = run.pair.id !== "ledger";
+  if (path.hidden) return;
+  const [before, after] = path.querySelectorAll("button");
+  before.textContent = text("Сбой", "At alert");
+  after.textContent = text("После", "After fix");
+  const show = restored => {
+    before.setAttribute("aria-pressed", !restored);
+    after.setAttribute("aria-pressed", restored);
+    const dnsFailed = !restored && run.index === 0;
+    const values = dnsFailed ? ["postgre", "NXDOMAIN", "—"]
+      : ["postgres", "10.96.14.64", restored ? "OK" : "timeout"];
+    const stop = restored ? values.length : dnsFailed ? 1 : 2;
+    path.querySelectorAll("li").forEach((step, i) => {
+      step.classList.toggle("failed", i === stop);
+      step.classList.toggle("unreached", i > stop);
+      step.querySelector("strong").textContent = values[i];
+    });
+  };
+  before.onclick = () => show(false);
+  after.onclick = () => show(true);
+  show(!changed && after.getAttribute("aria-pressed") === "true");
+}
+
 function renderPostmortem() {
   const demo = view === "postmortem" && (run.id === exampleId || Boolean(summaryPreview));
-  pm.hidden = run.phase !== "done" && !demo;
+  pm.hidden = interview ? !interview.reason || view !== "postmortem" || run.phase !== "done" : run.phase !== "done" && !demo;
   if (pm.hidden) {
     pm.removeAttribute("data-shift");
     $("#pm-save").removeAttribute("href");
     return;
   }
   const data = postmortemData(demo);
-  $("#pm-monitor").hidden = demo;
+  $("#pm-monitor").hidden = demo || Boolean(interview);
+  $("#pm-invite").hidden = Boolean(demo || challenge);
+  $("#postmortem .star-line").hidden = demo || Boolean(challenge) ||
+    resultSlots.some(slot => slot.id !== run.id && sessions.get(slot.id)?.phase === "done");
   const scene = incidents[selected];
   const set = (selector, value) => { pm.querySelector(selector).textContent = value; };
-  const key = run.id + (daily ? daily.day : senior ? "-senior" : demo ? "-example" : "");
+  const key = run.id + (challenge ? progressKey + challenge.day : senior ? "-senior" : demo ? "-example" : "");
   const changed = pm.dataset.shift !== key;
   if (changed) {
     pm.dataset.shift = key;
@@ -175,7 +207,7 @@ function renderPostmortem() {
   }
   set("#pm-ticket", data.ticket);
   set("#pm-night", data.cycle);
-  set("#pm-state", daily ? "Daily Challenge" : senior ? "Senior DevOps" : demo ? text("Пример", "Example") : text("Закрыт", "Resolved"));
+  set("#pm-state", challenge ? challengeLabel() : senior ? "Senior DevOps" : demo ? text("Пример", "Example") : text("Закрыт", "Resolved"));
   set("#pm-incident", data.title);
   set("#pm-time", text("Алерт ", "Alert ") + scene.time + " UTC");
   $("#pm-time").dateTime = scene.time;
@@ -192,6 +224,7 @@ function renderPostmortem() {
   updateChart();
   set("#pm-headline", data.headline);
   set("#pm-cause", data.cause);
+  renderDatabasePath(changed);
   set("#pm-fix", data.fix);
   set("#pm-restored", data.restored);
   set("#pm-prevent", data.prevent);
@@ -205,20 +238,21 @@ function renderPostmortem() {
 
   fitColumns(pm);
   const save = $("#pm-save");
-  save.download = (daily ? "daily-" + daily.day + "-" : senior ? "senior-" : "") + [data.ticket, run.id, language].join("-") + ".md";
+  save.download = (challenge ? activeMode + "-" + challenge.day + "-" : senior ? "senior-" : "") + [data.ticket, run.id, language].join("-") + ".md";
   save.href = "data:text/markdown;charset=utf-8," + encodeURIComponent(markdownReport(data));
-  const next = daily ? null : nextIncident();
+  const next = challenge ? null : nextIncident();
   $("#pm-compare").hidden = demo || sessions.get(scene.id + "-" + (3 - night))?.phase !== "done";
   const toResults = summaryPreview || (!demo && !next);
   $("#pm-results").hidden = Boolean(toResults || demo);
-  set("#pm-next span", daily ? text("Итог дня", "Daily result") : toResults ? text("Итоги смены", "Shift summary")
+  set("#pm-next span", interview ? text("Итог интервью", "Interview result") : friend ? text("Итог дуэли", "Duel result") : daily ? text("Итог дня", "Daily result") : toResults ? text("Итоги смены", "Shift summary")
     : demo ? text("Начать смену", "Start shift")
     : next.index === selected ? text("Перейти к ночи ", "Start night ") + pad(next.number)
     : text("Следующий инцидент", "Next incident"));
 }
 
 $("#pm-next").onclick = () => {
-  if (daily) return navigate("daily");
+  if (interview) return navigate("interview");
+  if (challenge) return navigate("daily");
   if (summaryPreview) return navigate("results", selectedSlot(), {example: "summary"});
   if (exampleId) return openSlot(selectedSlot());
   const next = nextIncident();

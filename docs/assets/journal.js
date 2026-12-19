@@ -107,8 +107,9 @@ function openEntry(index) {
 }
 
 function updateShiftLink() {
+  if (interview) return;
   const bars = $(".shift-bars");
-  const slots = daily ? [slotById(daily.id)] : resultSlots;
+  const slots = challenge ? [slotById(challenge.id)] : resultSlots;
   if (bars.children.length !== slots.length) bars.replaceChildren(...slots.map(() => document.createElement("i")));
   let closed = 0;
   slots.forEach(({id}, index) => {
@@ -117,17 +118,17 @@ function updateShiftLink() {
     if (done) closed++;
     bars.children[index].className = done ? "closed" : hasActivity(shift) ? "working" : "";
   });
-  $(".shift-link").href = daily ? closed ? "#daily" : "#terminal" : "#results";
-  if (daily) $('[data-text="shiftProgress"]').textContent = "Daily";
+  $(".shift-link").href = challenge ? closed ? "#daily" : "#terminal" : "#results";
+  if (challenge) $('[data-text="shiftProgress"]').textContent = friend ? text("Дуэль", "Duel") : "Daily";
   $(".shift-tally").textContent = pad(closed) + " / " + pad(slots.length);
-  const label = (daily ? "Daily Challenge · " : text("Итоги смены. Закрыто ", "Shift summary. Resolved ")) + closed + "/" + slots.length;
+  const label = (challenge ? challengeLabel() + " · " : text("Итоги смены. Закрыто ", "Shift summary. Resolved ")) + closed + "/" + slots.length;
   $(".shift-link").setAttribute("aria-label", label);
   $(".shift-link").title = label;
 }
 
 function updateActions() {
   updateShiftLink();
-  if (daily) return;
+  if (challenge) return;
   const review = text("Открыть разбор", "Open postmortem");
   const resume = text("Продолжить", "Resume");
   const done = run.phase === "done";

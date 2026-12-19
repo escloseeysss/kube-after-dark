@@ -4,27 +4,29 @@ let savedDay;
 let dailyTimer;
 let records = {};
 
-function loadDaily() {
-  const day = dailyCalendar.day();
-  if (savedDay !== day) {
+function loadDaily(pinned, requestedVersion) {
+  const today = dailyCalendar.day();
+  const day = pinned || today;
+  if (savedDay !== today) {
     dailySessions.clear();
-    savedDay = day;
+    savedDay = today;
   }
-  return {day, ...dailyCalendar.assignment(day)};
+  const version = (pinned && requestedVersion) || dailyCalendar.versionFor(day);
+  const archive = day !== today || version !== dailyCalendar.versionFor(today);
+  return {day, pinned, version, archive, ...dailyCalendar.assignment(day, version)};
 }
 
-function readDailyValue(key) {
-  let raw;
-  try { raw = localStorage.getItem(progressKey + key); }
-  catch { canSave = false; return; }
-  if (!raw || raw.length > 250000) return;
-  try { return JSON.parse(raw); } catch { return; }
+function dailyLabel() {
+  return daily.archive ? text("Архив Daily", "Daily replay") : "Daily Challenge";
 }
 
-function restoreDaily() {
-  if (!canSave) return;
-  const history = readDailyValue("days");
-  const saved = readDailyValue("run");
+function challengeLabel() {
+  if (interview) return text("Интервью", "Interview");
+  return friend ? text("Вызов другу", "Challenge a Friend") : dailyLabel();
+}
+
+function restoreDays() {
+  const history = readSavedValue("days");
   if (!canSave) return;
   records = {};
   for (const [day, item] of Object.entries(history || {})) {
@@ -32,27 +34,38 @@ function restoreDaily() {
     const [points, count] = item;
     if ([60, 80, 100].includes(points) && Number.isSafeInteger(count) && count >= 5) records[day] = item;
   }
-  const slot = slotById(daily.id);
-  sessions.clear();
   delete records[daily.day];
-  if (saved?.day !== daily.day || saved.id !== daily.id) return;
+}
+
+function restoreChallenge() {
+  if (!canSave) return;
+  const saved = readSavedValue("run");
+  if (!canSave) return;
+  if (daily && !daily.archive) restoreDays();
+  if (!canSave) return;
+  const slot = slotById(challenge.id);
+  sessions.clear();
+  if (saved?.day !== challenge.day || saved.id !== challenge.id) return;
   // Recompute the score and investigation stages from the same CLI actions as Senior.
   try {
     const shift = readShift(slot, saved);
-    if (!shift || !Number.isSafeInteger(saved.count) || saved.count < shift.milestones.length) return;
-    shift.dailyCount = saved.count;
+    if (!shift || shift.commandCount === null) return;
     sessions.set(slot.id, shift);
-    if (shift.phase === "done") records[daily.day] = [shift.score, saved.count];
+    if (daily && !daily.archive && shift.phase === "done") records[daily.day] = [shift.score, saved.count];
   } catch { /* An unreadable attempt does not invalidate previous days. */ }
 }
 
-function saveDaily(record, shift) {
-  const count = shift.dailyCount || 0;
-  const {day, id} = daily;
-  if (day !== dailyCalendar.day()) return;
-  storeProgress("run", JSON.stringify({...record, day, id, count}));
-  if (shift.phase === "done") {
-    records[day] = [shift.score, count];
+function saveChallenge(record, shift) {
+  const {day, id} = challenge;
+  const live = daily && !daily.archive;
+  if (live && day !== dailyCalendar.day()) return;
+  storeProgress("run", JSON.stringify({...record, day, id}));
+  if (friend && canSave) {
+    try { localStorage.setItem("kad:friend:last", friendLink.url(location.href, friend).search); }
+    catch { /* The run itself remains accessible through its link. */ }
+  }
+  if (live && shift.phase === "done") {
+    records[day] = [shift.score, record.count];
     storeProgress("days", JSON.stringify(records));
   }
 }
@@ -69,41 +82,55 @@ function tickDaily() {
 }
 
 function refreshDaily() {
-  if (!daily) return false;
+  if (!daily || daily.archive) return false;
   if (daily.day === dailyCalendar.day()) {
     tickDaily();
     return false;
   }
   for (const modal of all("dialog[open]")) modal.close();
-  const slot = selectMode("daily");
+  const slot = selectMode("daily", daily.pinned, daily.version);
   navigate("top", slot, {replace: true});
-  $("#summary").textContent = text("Новое задание. ", "New challenge. ") + $("#summary").textContent;
+  $("#summary").textContent = (daily.archive ? text("День завершён. ", "This day has ended. ")
+    : text("Новое задание. ", "New challenge. ")) + $("#summary").textContent;
   return true;
 }
 
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshDaily(); });
 window.addEventListener("pageshow", refreshDaily);
 
-function renderDailyMode() {
+function renderChallengeMode() {
+  document.body.classList.toggle("friend", Boolean(friend));
   document.body.classList.toggle("daily", Boolean(daily));
-  results.hidden = Boolean(daily);
-  $("#daily-strip").hidden = $("#daily-budget").hidden = $("#daily-remaining").hidden = !daily;
-  $("#restart").hidden = Boolean(daily);
+  document.body.classList.toggle("daily-replay", Boolean(daily?.archive));
+  results.hidden = Boolean(challenge);
+  $("#daily-strip").hidden = !daily;
+  $("#daily-budget").hidden = !(friend || daily);
+  $("#friend-strip").hidden = $("#friend-invite").hidden = $("#friend-board").hidden = !friend;
+  $("#day-invite").hidden = !daily;
+  $("#friend-reply").hidden = !friend;
+  $("#daily-remaining").hidden = !daily || daily.archive;
+  $("#restart").hidden = Boolean(challenge);
   $("#daily").hidden = true;
   $("#eyebrow-label").textContent = daily ? "Daily / " + daily.day + " UTC" : "Kubernetes simulator";
   for (const link of all(".dispatch-meta a:first-child, .pm-journal, .navbar .jump-link")) {
-    link.href = !daily ? "#journal" : link.matches(".jump-link") ? "#terminal" : "#top";
-    if (daily) link.querySelector("span").textContent = link.matches(".jump-link")
+    link.href = !challenge ? "#journal" : link.matches(".jump-link") ? "#terminal" : "#top";
+    if (challenge) link.querySelector("span").textContent = link.matches(".jump-link")
       ? text("Терминал", "Terminal") : text("К началу", "Home");
   }
   clearInterval(dailyTimer);
+  renderInterviewMode();
+  if (friend) return renderFriendMode();
   if (!daily) return;
-  tickDaily();
-  dailyTimer = setInterval(refreshDaily, 1000);
-  document.title = "Daily Challenge · " + daily.day + " — Kube After Dark";
+  if (!daily.archive) {
+    tickDaily();
+    dailyTimer = setInterval(refreshDaily, 1000);
+  }
+  document.title = dailyLabel() + " · " + daily.day + " — Kube After Dark";
+  $("#daily-title").textContent = dailyLabel();
+  $("#daily-title").lang = daily.archive ? language : "en";
   const set = (name, ru, en) => { $('[data-text="' + name + '"]').textContent = text(ru, en); };
-  set("first", "Задача", "Daily");
-  set("second", "дня", "challenge");
+  set("first", daily.archive ? "Архив" : "Задача", "Daily");
+  set("second", daily.archive ? "Daily" : "дня", daily.archive ? "replay" : "challenge");
   set("hint", "Цель — до " + daily.par + " команд", "Aim for " + daily.par + " commands or fewer");
   set("step1", "У всех одно задание до 00:00 UTC. Попытка одна, её можно продолжить в этом браузере.",
     "Everyone gets the same incident until 00:00 UTC. You can resume your single attempt in this browser.");
@@ -113,9 +140,16 @@ function renderDailyMode() {
     "Aim for " + daily.par + " commands or fewer. Accepted repeats count. Help, history, clear and syntax errors are free.");
   set("step4", "Каждая новая неверная правка стоит 20 из 100 баллов. Превышение цели не снижает счёт. Решай каждый день, чтобы продлить серию.",
     "Each distinct wrong fix costs 20 of 100 points. Going over the target is allowed and costs no points. Solve every day to grow your streak.");
+  if (daily.archive) {
+    set("step1", "Это задание из архива. Тренировка не меняет серию и не расходует сегодняшнюю попытку.",
+      "This is a past challenge. Replaying it does not affect your streak or use today’s attempt.");
+    set("step4", "Каждая новая неверная правка стоит 20 баллов. Превышение цели не снижает счёт.",
+      "Each distinct wrong fix costs 20 points. Going over the target costs no points.");
+  }
 }
 
 $("#daily-rules").onclick = () => $("#guide").showModal();
+all("[data-today]").forEach(button => button.onclick = () => navigate("top", selectMode("daily")));
 
 function renderWeek(stats) {
   const days = new Intl.DateTimeFormat(language, {weekday: "short", timeZone: "UTC"});
@@ -165,44 +199,57 @@ function renderDailyTrace() {
 
 function dailyResult() {
   const {day, par} = daily;
-  return {day, par, points: run.score, commands: run.dailyCount, misses: run.misses.size, streak: daily.stats.streak};
+  return {day, par, points: run.score, commands: run.commandCount, misses: run.misses.size, streak: daily.stats?.streak};
 }
 
-function renderDaily() {
+function renderChallenge() {
   const done = run.phase === "done";
-  const count = run.dailyCount || 0;
-  const {day, par} = daily;
-  const stats = daily.stats = dailyCalendar.stats(day, Object.keys(records));
-  renderWeek(stats);
+  const count = run.commandCount || 0;
+  const {day, par} = challenge;
+  if (daily && !daily.archive) {
+    daily.stats = dailyCalendar.stats(day, Object.keys(records));
+    renderWeek(daily.stats);
+  }
   const start = $("#start");
   start.href = done ? "#daily" : "#terminal";
-  start.querySelector("span").textContent = done ? text("Итог дня", "Daily result")
-    : count ? text("Продолжить", "Resume") : text("Начать", "Start challenge");
+  start.querySelector("span").textContent = done ? friend ? text("Итог дуэли", "Duel result") : text("Итог дня", "Daily result")
+    : count ? text("Продолжить", "Resume") : friend ? text("Принять вызов", "Take challenge") : text("Начать", "Start challenge");
   start.toggleAttribute("data-progress", count > 0);
   $("#daily-count").textContent = pad(count);
   $("#daily-par").textContent = pad(par);
-  $("#daily-ticks").replaceChildren(...Array.from({length: par}, (_, i) => node("i", i < count ? "used" : "")));
+  const ticks = Math.min(par, 20);
+  $("#daily-ticks").replaceChildren(...Array.from({length: ticks}, (_, i) => node("i", i * par < count * ticks ? "used" : "")));
   $("#daily-budget").classList.toggle("over", count > par);
   $("#daily").hidden = !done || view === "monitoring";
+  if (friend) renderFriendProgress(count, done);
   if (!done) return;
   $("#daily-score").textContent = run.score;
   $("#daily-date").textContent = day + " UTC";
   $("#daily-date").dateTime = day;
   $("#daily-cost").textContent = run.misses.size ? text("Неверные правки", "Wrong fixes") + " · −" + (100 - run.score)
     : text("Без неверных правок", "No wrong fixes");
-  $("#daily-goal").textContent = count <= par ? text("Цель выполнена", "Target met") : text("Сверх цели", "Over target") + " · +" + (count - par);
-  $("#daily-goal").classList.toggle("missed", count > par);
-  $("#daily-outcome").textContent = text("Команд выполнено ", "Commands used ") + count + " / " + par +
-    text(" · Обе проверки пройдены", " · Both checks passed");
-  $("#daily-best").textContent = pad(stats.best);
-  $("#daily-total").textContent = pad(stats.total);
+  if (friend) finishFriendResult();
+  else {
+    $("#daily-goal").textContent = count <= par ? text("Цель выполнена", "Target met") : text("Сверх цели", "Over target") + " · +" + (count - par);
+    $("#daily-goal").classList.toggle("missed", count > par);
+    $("#daily-outcome").textContent = text("Команд выполнено ", "Commands used ") + count + " / " + par +
+      text(" · Обе проверки пройдены", " · Both checks passed");
+  }
+  if (daily && !daily.archive) {
+    $("#daily-best").textContent = pad(daily.stats.best);
+    $("#daily-total").textContent = pad(daily.stats.total);
+  }
   renderDailyTrace();
 }
 
-$("#daily-card").onclick = () => openDailyCard(dailyResult());
+$("#daily-card").onclick = () => friend
+  ? openFriendCard(friend, run.score, run.commandCount)
+  : openDailyCard(dailyResult());
 $("#daily-copy").onclick = () => {
+  if (friend) return copyFriendResult();
   const {day, points, commands, par, streak} = dailyResult();
-  const message = "Kube After Dark · Daily Challenge · " + day + " UTC\n" + points + "/100 · " +
-    text("Команды ", "Commands ") + commands + "/" + par + text(" · Дней подряд ", " · Streak ") + streak + "\n" + drillURL();
+  const series = daily.archive ? "" : text(" · Дней подряд ", " · Streak ") + streak;
+  const message = "Kube After Dark · " + dailyLabel() + " · " + day + " UTC\n" + points + "/100 · " +
+    text("Команды ", "Commands ") + commands + "/" + par + series + "\n" + drillURL();
   copyResult(message, $("#daily-copy span"));
 };

@@ -7,7 +7,7 @@ const vm = require("node:vm");
 
 const pairs = [];
 const lab = vm.createContext({registerPair(pair) { pairs.push(pair); }});
-for (const name of ["cases/checkout", "cases/worker", "cases/rollout", "telemetry", "grafana"]) {
+for (const name of ["cases/checkout", "cases/worker", "cases/rollout", "cases/ledger", "telemetry", "grafana"]) {
   const filename = path.join(__dirname, "../docs/assets", name + ".js");
   vm.runInContext(fs.readFileSync(filename, "utf8"), lab, {filename});
 }

@@ -8,6 +8,10 @@ function diagnosticInput(pair, raw, completing = false) {
   const args = [];
   let scoped = false;
   for (let i = 0; i < words.length; i++) {
+    if (words[i] === "--") {
+      args.push(...words.slice(i));
+      break;
+    }
     const flag = words[i].match(/^(?:--namespace(?:=(.*))?|-n(?:=?(.+))?)$/);
     if (!flag) {
       args.push(words[i]);
@@ -24,10 +28,14 @@ function diagnosticForms(pair, cmd) {
   const resources = {
     pods: ["po", "pod", "pods"], pod: ["po", "pod", "pods"],
     svc: ["svc", "service", "services"],
+    netpol: ["netpol", "networkpolicy", "networkpolicies"],
     deploy: ["deploy", "deployment", "deployments"],
     rs: ["rs", "replicaset", "replicasets"],
     nodes: ["no", "node", "nodes"]
   };
+  if (cmd.startsWith("exec deploy/")) {
+    return resources.deploy.map(name => cmd.replace("exec deploy/", "exec " + name + "/"));
+  }
   const [base, flag, extra] = cmd.split(/ (?=-)/);
   if (extra) return [cmd];
   const [verb, kind, name] = base.split(/[ /]/);
@@ -92,10 +100,10 @@ function lookupCommand(pair, raw) {
   return matches.length === 1 ? matches[0] : -1;
 }
 
-function completeCommand(pair, raw) {
+function completeCommand(pair, raw, commands = pair.commands) {
   const prefix = diagnosticInput(pair, raw, true);
   if (prefix === null) return [];
-  return pair.commands
+  return commands
     .filter(({cmd}) => diagnosticForms(pair, cmd).some(form => form.startsWith(prefix)))
     .map(({cmd}) => cmd === "get pods -L app" && prefix.includes("--show")
       ? "kubectl get pods --show-labels" : "kubectl " + cmd);

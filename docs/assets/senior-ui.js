@@ -9,18 +9,18 @@ function renderMode() {
   document.title = "Senior DevOps · " + document.title;
   const set = (key, ru, en) => { $('[data-text="' + key + '"]').textContent = text(ru, en); };
   set("hint", "Вручную, без подсказок", "Manual, no hints");
-  set("intro", "Senior DevOps · Две ночи, шесть расследований.", "Senior DevOps · Two nights, six investigations.");
+  set("intro", "Senior DevOps · Две ночи, восемь расследований.", "Senior DevOps · Two nights, eight investigations.");
   set("catalog", "Справка", "Docs");
   set("evidence", "Ошибки", "Wrong fixes");
   set("hintsCount", "Проверки", "Verifications");
-  set("step1", "В Senior DevOps все команды вводишь сам. Обе смены сохраняются отдельно в этом браузере.",
-    "In Senior DevOps you type every command yourself. Each mode has its own progress in this browser.");
+  set("step1", "В Senior DevOps вводи команды без подсказок. Прогресс каждого режима сохраняется отдельно в этом браузере.",
+    "In Senior DevOps you investigate without hints. Each mode has its own progress in this browser.");
   set("step2", "Сопоставь два признака сбоя в Kubernetes и логах. Синтаксис команд и параметры чарта есть в справке терминала.",
     "Correlate two observations from Kubernetes or logs. Open the terminal reference for syntax and chart settings.");
   set("step3", "Измени один параметр через Helm. Каждая новая ошибочная правка стоит 20 баллов. Чтение данных и ошибки ввода бесплатны.",
     "Change one chart value with Helm. Each distinct wrong change costs 20 points. Reads and typing mistakes are free.");
-  set("step4", "После изменения проверь состояние кластера и метрику сервиса в любом порядке. В разбор попадут твои команды.",
-    "After the change, verify cluster health and the service metric in either order. The postmortem includes your commands.");
+  set("step4", "После изменения проверь кластер и метрику сервиса в любом порядке. Проверку метрики можно отправить в терминал с дашборда.",
+    "After the change, verify cluster health and the service metric in either order. You can send the metric check to the terminal from the dashboard.");
   $("#mode-link").textContent = text("Режим ↑", "Mode ↑");
   $("#mode-link").setAttribute("aria-label", text("К выбору режима", "Select shift mode"));
   $("#command").setAttribute("aria-label", text("Команда терминала", "Terminal command"));
@@ -72,7 +72,8 @@ function seniorRecord(entry) {
   } else if (entry.status) {
     const messages = {
       applied: text("Ревизия 18 применена. Проверь кластер и метрику сервиса.", "Revision 18 deployed. Verify the cluster and the service metric."),
-      rejected: text("Проверка изменения не прошла. Релиз остался прежним. −20 баллов.",
+      rejected: interview ? text("Правка отклонена. Релиз не изменился. −5 за изменение.",
+        "Change rejected. Release unchanged. −5 from the change score.") : text("Проверка изменения не прошла. Релиз остался прежним. −20 баллов.",
         "Change validation failed. The release is unchanged. −20 points."),
       repeated: text("Эта правка уже отклонена. Счёт не изменился.", "Already rejected. No additional penalty."),
       pending: text("Сначала нужны два подтверждения причины сбоя.", "Two observations of the root cause are required before changing the release."),
@@ -110,6 +111,11 @@ function seniorTip() {
     return text("Подтверди причину сбоя", "Establish the root cause") + " · " + run.clues + "/2";
   }
   if (run.phase === "done") return text("Обе проверки пройдены.", "Both checks passed.");
+  if (run.pair.id === "ledger" && !run.proofs.some(proof => proof.kind === "cluster")) {
+    return run.proofs.length
+      ? text("Проверь подключение к PostgreSQL из пода ledger.", "Verify the PostgreSQL connection from a ledger pod.")
+      : text("Проверь подключение из пода ledger и метрику сервиса.", "Verify connectivity from a ledger pod and check the service metric.");
+  }
   if (!run.proofs.length) return text("Проверь состояние кластера и метрику сервиса.", "Verify cluster health and the service metric.");
   return run.proofs[0].kind === "cluster"
     ? text("Осталось подтвердить результат по метрике сервиса.", "Confirm recovery with the service metric.")
@@ -118,7 +124,7 @@ function seniorTip() {
 
 function renderSeniorStation() {
   const signal = serviceSignal(run);
-  $("#phase-title").textContent = daily ? "Daily Challenge" : "Senior DevOps";
+  $("#phase-title").textContent = challenge ? challengeLabel() : "Senior DevOps";
   $("#clue-count").textContent = pad(run.misses.size);
   $("#service-label").textContent = signal.label[language];
   $("#service-value").textContent = signal.value;
@@ -132,7 +138,8 @@ function renderSeniorStation() {
   const steps = [
     [text("Диагностика", "Investigation"), run.ready, run.clues + "/2"],
     [text("Изменение релиза", "Release change"), Boolean(run.change), "Helm"],
-    [text("Состояние кластера", "Cluster health"), run.proofs.some(x => x.kind === "cluster"), "K8s"],
+    [run.pair.id === "ledger" ? text("Связь с базой", "DB connection") : text("Состояние кластера", "Cluster health"),
+      run.proofs.some(x => x.kind === "cluster"), "K8s"],
     [text("Метрика сервиса", "Service metric"), run.proofs.some(x => x.kind === "signal"), "SLI"]
   ];
   const list = $("#senior-stages");

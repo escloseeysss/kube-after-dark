@@ -118,5 +118,45 @@ const findings = {
       ru: "Все три новые реплики готовы, старых реплик не осталось.",
       en: "All three new replicas are ready and the old ReplicaSet is at zero."
     }
+  },
+  "ledger-1": {
+    headline: {
+      ru: "В имени хоста PostgreSQL пропустили букву",
+      en: "The PostgreSQL hostname was missing a letter"
+    },
+    evidence: {
+      1: {
+        ru: "В payments сервис базы данных называется postgres.",
+        en: "The database Service in payments is named postgres."
+      },
+      3: {
+        ru: "Приложение ledger искало базу по имени postgre без последней буквы s.",
+        en: "Ledger used the host postgre, missing the final s."
+      }
+    },
+    restored: {
+      ru: "В поде ledger проверка pg_isready подтвердила доступ к postgres на порту 5432.",
+      en: "From the ledger pod, pg_isready reached postgres on port 5432."
+    }
+  },
+  "ledger-2": {
+    headline: {
+      ru: "Политика egress разрешала другой порт",
+      en: "The egress policy allowed the wrong port"
+    },
+    evidence: {
+      2: {
+        ru: "Для подов ledger политика разрешала доступ к подам PostgreSQL только по TCP 6432.",
+        en: "The policy allowed ledger to reach the database pods only on TCP 6432."
+      },
+      3: {
+        ru: "Подключение к 10.96.14.64 на порту 5432 завершилось по тайм-ауту.",
+        en: "The connection to 10.96.14.64 on port 5432 timed out."
+      }
+    },
+    restored: {
+      ru: "После правки политики pg_isready получил ответ от postgres на порту 5432.",
+      en: "After the rule change, pg_isready received a response from postgres on port 5432."
+    }
   }
 };

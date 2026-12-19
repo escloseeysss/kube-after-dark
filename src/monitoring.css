@@ -11,7 +11,7 @@
     .navbar .monitor-link svg { display: none }
     .shift-link { gap: .5rem }
   }
-  @media (max-width: 72rem) {
+  @media (max-width: 76rem) {
     .navbar .shift-link { display: none }
   }
   @media (max-width: 53rem) {
@@ -21,13 +21,22 @@
   }
   @media (max-width: 45rem) {
     .navbar nav { gap: clamp(.66rem,2.7vw,1rem) }
-    .navbar .nav-link[href^="https"] svg { display: none }
     #dispatch-time { display: none }
     .dispatch-meta .monitor-link { margin-left: auto; gap: .26rem }
   }
+  @media (max-width: 28.5rem) {
+    .navbar { padding-inline: .75rem }
+    .navbar .wordmark { font-size: .82rem; gap: .35rem }
+    .navbar .nav-github { font-size: .75rem; gap: .25rem }
+    .navbar nav { gap: .55rem }
+  }
+  @media (max-width: 24rem), (min-width: 40rem) and (max-width: 44rem) {
+    .nav-github span { display: none }
+  }
+  @media (max-width: 21.5rem) {
+    .navbar .wordmark img { display: none }
+  }
   @media (max-width: 26rem) {
-    .navbar .nav-link[href^="https"] { display: none }
-    .navbar nav { gap: clamp(.55rem,3vw,.85rem) }
     .dispatch-meta .monitor-link { padding-left: 0 }
     .dispatch-meta .monitor-link svg { display: none }
   }
@@ -84,6 +93,19 @@
   .monitor-window button { height: 40px; min-width: 3.5em; padding-inline: .65em; color: #ababb5 }
   .monitor-window button + button { border-left: var(--line) }
   .monitor-window [aria-pressed=true] { background: #f4f4f517; color: white }
+  #monitor-verification {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1rem;
+    padding: .75rem var(--gut);
+  }
+  #monitor-verify-info { font: 400 var(--small)/1.55 var(--font-mono); overflow-wrap: anywhere }
+  #monitor-verify-info::before { content: "> "; color: var(--active) }
+  #monitor-verify { min-height: 44px; padding: .5rem 1rem; border: 1px solid var(--active); font-size: clamp(.8rem, 1vw, 1rem); font-weight: 600 }
+  #monitor-verify:disabled { cursor: default; color: var(--muted); border-color: #ffffff27 }
+  #monitor-verification:has(:disabled) #monitor-verify-info { color: var(--muted); font-family: var(--font-display) }
+  #monitor-verification:has(:disabled) #monitor-verify-info::before { content: none }
   #grafana-view, #prometheus-view { display: grid; grid-template-columns: var(--rail) minmax(0,1fr); flex: 1 }
   #grafana-view { grid-template-rows: minmax(auto, 1.2fr) auto }
   .monitor-overview { border-right: var(--line); display: flex; flex-direction: column; padding: clamp(1rem,2.5svh,2rem) var(--gut) .63rem; justify-content: space-between; gap: 1.2rem }
@@ -212,11 +234,12 @@
     #query-samples button:hover, .monitor-picker:hover svg, .chart-key:hover { color: white }
     .monitor-window button:hover, #monitor-compare:hover, .metric-choice:hover, .monitor-night:hover, #monitor-play:enabled:hover { background: #ffffff0d }
     .query-box button:hover { background: var(--color-paper) }
+    #monitor-verify:enabled:hover { background: var(--active); color: var(--color-ink) }
   }
   @media (prefers-reduced-motion:no-preference) {
     .monitor-series:not(.previous) polyline { stroke-dasharray: 1; animation: monitor-trace .48s var(--settle) backwards }
     .chart-fill, .monitor-overview, #monitor-zoom[open] { animation: receive .26s ease-out }
-    .board-tabs button::after, .monitor-filters button, .metric-choice, .monitor-files a { transition: color .18s, transform .23s ease, background-color .2s }
+    .board-tabs button::after, .monitor-filters button, #monitor-verify, .metric-choice, .monitor-files a { transition: color .18s, transform .23s ease, background-color .2s }
   }
   @keyframes monitor-trace { from { stroke-dashoffset: 1 } }
 }
@@ -272,6 +295,8 @@
     .board-tabs { grid-column: 1/-1; grid-row: 2; border-top: var(--line); gap: 1.75rem }
     .board-tabs button { font-size: .91rem }
     .monitor-toolbar { grid-template-columns: 1fr; padding-bottom: 1rem }
+    #monitor-verification { grid-template-columns: minmax(0,1fr); gap: .5rem }
+    #monitor-verify { padding-inline: .5rem }
     .monitor-heading { display: flex; align-items: center; justify-content: space-between; padding-block: .92rem }
     .monitor-heading .micro { order: 1; font-size: .63rem; letter-spacing: .03em }
     .monitor-heading .micro > :not(:last-child) { display: none }

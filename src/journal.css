@@ -275,7 +275,6 @@
     .navbar .jump-link svg { width: 16px }
     .navbar .nav-link { min-width: 19px; justify-content: center }
     .wordmark { font-size: clamp(.84rem,3.8vw,1.125rem) }
-    .navbar a[target="_blank"] svg { display: none }
   }
   @media (max-width: 23.5rem) {
     .navbar nav { gap: .46rem }

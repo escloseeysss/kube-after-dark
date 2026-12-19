@@ -1,6 +1,6 @@
 "use strict";
 
-const screens = ["top", "journal", "terminal", "monitoring", "postmortem", "results", "daily"];
+const screens = ["top", "journal", "terminal", "monitoring", "postmortem", "results", "daily", "interview"];
 const slotById = id => resultSlots.find(slot => slot.id === id);
 const selectedSlot = () => resultSlots.find(slot => slot.index === selected && slot.number === night);
 let view = "top";
@@ -10,15 +10,31 @@ let renderedURL;
 
 function routeURL(section, slot, lang, example) {
   const url = new URL(location.href);
+  if (friend) {
+    const link = friendLink.url(url, friend, lang);
+    const page = section === "daily" ? "challenge" : section;
+    if (url.protocol === "file:") {
+      url.hash = [page, slot.id, lang, "friend", link.search].join("/");
+      return url;
+    }
+    link.hash = page === "top" ? "" : page;
+    return link;
+  }
   if (url.protocol === "file:") {
     // Local files can update their fragment but not their query string.
     const mode = senior || url.searchParams.has("mode") ? activeMode : "";
-    url.hash = [section, daily ? "today" : slot.id, lang, example || mode].filter(Boolean).join("/");
+    url.hash = [section, interview ? "session" : daily ? daily.pinned || "today" : slot.id, lang, example || mode,
+      daily?.pinned && daily.version].filter(Boolean).join("/");
   } else {
+    for (const name of ["day", "v", "par", "points"]) url.searchParams.delete(name);
     if (senior) url.searchParams.set("mode", activeMode);
     else url.searchParams.delete("mode");
+    if (daily?.pinned) {
+      url.searchParams.set("day", daily.pinned);
+      url.searchParams.set("v", daily.version);
+    }
     if (lang === "ru" || url.searchParams.has("lang")) url.searchParams.set("lang", lang);
-    if (daily) url.searchParams.delete("case");
+    if (daily || interview) url.searchParams.delete("case");
     else if (section !== "top" || slot !== resultSlots[0] || url.searchParams.has("case")) {
       url.searchParams.set("case", slot.id);
     }
@@ -32,8 +48,12 @@ function routeURL(section, slot, lang, example) {
 function navigate(section, slot = selectedSlot(), options = {}) {
   const {lang = language, replace = false, scroll = true} = options;
   const example = senior ? null : options.example;
-  if (daily) {
-    slot = slotById(daily.id);
+  if (section === "interview" && !interview) section = "top";
+  if (interview) {
+    slot = slotById(interview.id);
+    section = interviewScreen(section);
+  } else if (challenge) {
+    slot = slotById(challenge.id);
     if (section === "journal") section = "top";
     if (section === "results") section = "daily";
     if (section === "daily" && sessions.get(slot.id)?.phase !== "done") section = "top";
@@ -67,28 +87,42 @@ function navigate(section, slot = selectedSlot(), options = {}) {
 function readRoute() {
   for (const modal of all("dialog[open]")) modal.close();
   const query = new URLSearchParams(location.search);
-  const [hash, fileId, fileLanguage, fileExample] = location.hash.slice(1).split("/");
+  const [hash, fileId, fileLanguage, fileExample, fileSpec] = location.hash.slice(1).split("/");
   const mode = fileExample || query.get("mode");
-  const resume = selectMode(mode === "daily" || mode === "senior" ? mode : "practice");
+  const link = new URL(location.href);
+  const local = link.protocol === "file:";
+  if (local && fileSpec?.startsWith("?")) link.search = fileSpec;
+  const create = mode === "friend" && !["case", "day", "par", "points", "v"].some(key => link.searchParams.has(key));
+  const invite = mode === "friend" && (create ? newFriendSpec(resultSlots[0]) : friendLink.parse(link));
+  const date = fileId || query.get("day");
+  const version = (local && fileId ? fileSpec : query.get("v")) || dailyCalendar.versionFor(date);
+  const pinned = mode === "daily" ? dailyCalendar.sharedDay(date, version) : "";
+  const resume = invite ? selectMode("friend", invite)
+    : selectMode(["daily", "senior", "interview"].includes(mode) ? mode : "practice", pinned, version);
   const linked = slotById(hash);
-  const section = linked ? "terminal" : screens.includes(hash) ? hash : "top";
+  const section = friend && hash === "challenge" ? "daily" : linked ? "terminal" : screens.includes(hash) ? hash : "top";
   const example = senior ? null : fileId ? fileExample : query.get("example");
   const demo = section === "postmortem" && slotById(example);
   const slot = linked || demo || slotById(fileId || query.get("case")) ||
     (example === "summary" ? null : resume) || resultSlots[0];
   const lang = (fileLanguage || query.get("lang")) === "ru" ? "ru" : "en";
+  if (mode === "friend" && !invite) {
+    navigate("top", resume || resultSlots[0], {lang, replace: true});
+    showInvalidInvite();
+    return;
+  }
   navigate(section, slot, {lang, example, replace: true, scroll: section !== "top" || Boolean(run)});
 }
 
 all("[data-mode]").forEach(button => button.onclick = () => {
   const next = button.dataset.mode;
-  if (next === activeMode) return;
-  const slot = selectMode(next) || selectedSlot();
+  if (next === activeMode && !daily?.archive) return;
+  const slot = selectMode(next, next === "friend" ? resumeFriendSpec(selectedSlot()) : "") || selectedSlot();
   navigate("top", slot, {scroll: false});
 });
 
 function pickIncident(index, number = night, section = "top") {
-  if (daily) return;
+  if (challenge) return;
   index = (index + incidents.length) % incidents.length;
   const slot = resultSlots.find(item => item.index === index && item.number === number);
   navigate(section, slot, {replace: view === section, scroll: false});

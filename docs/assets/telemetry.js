@@ -1,6 +1,9 @@
 "use strict";
 
-const telemetryApps = {checkout: ["checkout", "gateway"], worker: ["worker", "rabbit"], rollout: ["rates"]};
+const telemetryApps = {
+  checkout: ["checkout", "gateway"], worker: ["worker", "rabbit"],
+  rollout: ["rates"], ledger: ["ledger", "postgres"]
+};
 const telemetryRestored = shift => shift.phase === "verify" || shift.phase === "done";
 
 function telemetryGuide(pair) {
@@ -19,9 +22,9 @@ function monitorSnapshot(shift) {
   const restored = telemetryRestored(shift);
   const [hour, minute] = pair.time.split(":").map(Number);
   const alert = samples.length - 1;
-  const deploy = alert - {checkout: 4, worker: 6, rollout: 13}[id];
+  const deploy = alert - {checkout: 4, worker: 6, rollout: 13, ledger: 5}[id];
   const change = restored ? alert + 1 : null;
-  const extra = restored ? {checkout: 1, worker: 5, rollout: 3}[id] : 0;
+  const extra = restored ? {checkout: 1, worker: 5, rollout: 3, ledger: 2}[id] : 0;
   const minutes = Array.from({length: samples.length + extra}, (_, i) => hour * 60 + minute - alert + i);
   const panels = [];
   const series = [];
@@ -61,6 +64,20 @@ function monitorSnapshot(shift) {
       [{kind: "limit"}, samples.map(() => 512), [512, 512, 512, 512, 512]]);
     panel("worker_restarts_5m", "Рестарты за 5 мин", "Restarts over 5m", "", "worker",
       [{}, count.slice(0, samples.length), count.slice(samples.length)]);
+  } else if (id === "ledger") {
+    // One connection per transaction. The load reaches 100 attempts/min at deploy.
+    const attempts = samples.map((_, i) => i < deploy ? 80 + (i * 7) % 19 : 100);
+    const failures = samples.map((pct, i) => attempts[i] * pct / 100);
+    const zeros = samples.map(() => 0);
+    panel("ledger_db_errors_percent", "Ошибки подключения к БД", "DB connection errors", "%", "ledger",
+      [{}, samples, [25, 0]]);
+    panel("ledger_transactions_1m", "Транзакции", "Transactions", "/min", "ledger",
+      [{kind: "committed"}, attempts.map((n, i) => n - failures[i]), [75, 100]],
+      [{kind: "failed"}, failures, [25, 0]]);
+    panel("ledger_dns_nxdomain_1m", "DNS · NXDOMAIN", "DNS · NXDOMAIN", "/min", "ledger",
+      [{}, index ? zeros : failures, index ? [0, 0] : [25, 0]]);
+    panel("ledger_tcp_timeouts_1m", "Тайм-ауты TCP", "TCP timeouts", "/min", "ledger",
+      [{}, index ? failures : zeros, index ? [25, 0] : [0, 0]]);
   } else {
     panel("rates_fresh_quotes_percent", "Актуальные цены", "Fresh quotes", "%", "rates",
       [{}, samples.map((_, i) => i < deploy ? 100 : 0), [33, 67, 100]]);
@@ -89,6 +106,11 @@ function serviceSignal(shift, snapshot = monitorSnapshot(shift)) {
     const issued = a.values.at(-1) + b.values.at(-1);
     return {...base, label: {ru: "Очередь", en: "Queue"}, target: "12",
       detail: {ru: "Счета · " + issued + "/мин", en: "Invoices · " + issued + "/min"}};
+  }
+  if (shift.pair.id === "ledger") {
+    const committed = a.values.at(-1);
+    return {...base, label: {ru: "Ошибки БД", en: "DB errors"}, target: "0%",
+      detail: {ru: "Успешно · " + committed + "/мин", en: "Committed · " + committed + "/min"}};
   }
   const detail = "v2 · " + b.values.at(-1) + "/3";
   return {...base, label: {ru: "Свежие цены", en: "Fresh quotes"}, target: "100%", detail: {ru: detail, en: detail}};
@@ -186,27 +208,42 @@ function telemetryLogs(shift, query) {
   if (!telemetryApps[shift.pair.id].includes(app) ||
       [...selector.keys()].some(key => key !== "app" && key !== "namespace") ||
       (selector.has("namespace") && selector.get("namespace") !== shift.pair.namespace)) return null;
+  return workloadLogs(shift, app, {filter: match[2]});
+}
 
+function workloadLogs(shift, app, {filter, tail}) {
   const up = telemetryRestored(shift);
   const {outputs, recovered} = shift.night;
-  let logs, check;
+  let logs, evidence;
   if (app === "gateway") {
     logs = up ? recovered : outputs[4];
-    check = 4;
   } else if (app === "checkout") {
     logs = outputs[3].replace(/^Found .*\n/, "");
-    if (!up) check = 3;
+    evidence = /HTTP listening on /;
   } else if (app === "worker") {
     logs = up ? "03:44:04 INFO index loaded\n03:44:05 INFO connected to rabbit:5672\n03:47:20 INFO invoice processed" : outputs[3];
-    if (!up) check = 3;
+    evidence = shift.index ? /GET \/live returns 503 until index is ready|received SIGTERM, closing index/
+      : /preparing invoice batch size=|buffered PDFs .*rss=500MiB/;
   } else if (app === "rabbit") {
     logs = up ? "03:47:20 INFO queue=invoices consumers=2 ready=12" : "03:41:59 WARN queue=invoices consumers=0 ready=840";
+  } else if (app === "ledger") {
+    logs = up ? "05:29:54 INFO connected to postgres:5432\n05:30:00 INFO transaction committed" : outputs[3];
+    evidence = shift.index ? /i\/o timeout/ : /NXDOMAIN|PGHOST=postgre\b/;
+  } else if (app === "postgres") {
+    logs = "05:22:58 LOG connection authorized: user=ledger\n05:27:58 LOG checkpoint complete";
+    if (up) logs += "\n05:29:54 LOG connection authorized: user=ledger";
   } else {
     logs = up ? "04:56:01 INFO GET /quote 200 version=v2 price=fresh" : "04:52:58 INFO GET /quote 200 version=v1 price=stale";
   }
-  const output = match[2] ? logs.split("\n").filter(line => line.includes(match[2])).join("\n") : logs;
-  if (output === logs && check !== undefined) return {output, check};
-  return {output: output || "(no matching lines)"};
+  // A Loki filter and kubectl --tail earn the same credit for the same visible lines.
+  let lines = logs.split("\n");
+  if (filter) lines = lines.filter(line => line.includes(filter));
+  if (tail) lines = lines.slice(-tail);
+  if (!lines.length) return {output: "(no matching lines)"};
+  const output = lines.join("\n");
+  if (app === "gateway") return {output, check: 4};
+  if (!up && evidence?.test(output)) return {output, check: 3};
+  return {output};
 }
 
 function telemetryCommand(shift, raw) {

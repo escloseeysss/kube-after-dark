@@ -6,12 +6,13 @@ const vm = require("node:vm");
 
 const load = name => readFileSync(path.join(__dirname, "../docs/assets", name + ".js"), "utf8");
 const {Shift, pairs, releaseCommand, releasePolicy} = vm.runInNewContext([
-  "game", "cases/checkout", "cases/worker", "cases/rollout", "releases"
+  "game", "cases/checkout", "cases/worker", "cases/rollout", "cases/ledger", "releases"
 ].map(load).join("\n") + "\n;({Shift, pairs, releaseCommand, releasePolicy})");
 
 const changes = {
   checkout: ["service.selector.app=checkout", "service.targetPort=8080", "replicaCount=6"],
   worker: ["replicaCount=6", "batchSize=8", "startupProbe.budgetSeconds=90"],
+  ledger: ["database.host=postgres", "networkPolicy.dbPort=5432", "replicaCount=6"],
   rates: ["quota.cpu=8", "resources.requests.cpu=1000m", "nodePool.size=4"]
 };
 
@@ -29,7 +30,7 @@ for (const pair of pairs) {
         `helm upgrade -n ${pair.namespace} --reuse-values ${name} ./chart --set ${setting}`
       ]) {
         const result = releaseCommand(shift, command);
-        if (name === "rates" && setting === "nodePool.size=4") assert.match(result.output, /No change/);
+        if ((name === "rates" && setting === "nodePool.size=4") || (name === "ledger" && setting === "networkPolicy.dbPort=5432")) assert.match(result.output, /No change/);
         else assert.equal(result?.fix, i, command);
       }
     }

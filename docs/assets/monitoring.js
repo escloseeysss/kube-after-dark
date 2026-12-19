@@ -10,6 +10,9 @@ const renderMonitoring = (() => {
   const service = $("#monitor-service");
   const cycle = $("#monitor-night");
   const play = $("#monitor-play");
+  const verification = $("#monitor-verification");
+  const verify = $("#monitor-verify");
+  const verifyInfo = $("#monitor-verify-info");
   const clock = minute => pad(Math.floor(minute / 60)) + ":" + pad(minute % 60);
   const reading = (number, unit) => {
     const suffix = {ms: text(" мс", " ms"), min: text(" мин", " min"), "/min": text("/мин", "/min")};
@@ -54,11 +57,41 @@ const renderMonitoring = (() => {
     const kinds = {
       pod: text("Поды", "Pods"), endpoint: text("Адреса", "Endpoints"),
       usage: text("Расход", "Usage"), limit: text("Лимит", "Limit"),
-      used: text("Резерв", "Reserved"), quota: text("Квота", "Quota")
+      used: text("Резерв", "Reserved"), quota: text("Квота", "Quota"),
+      committed: text("Успех", "Committed"), failed: text("Сбой", "Failed")
     };
     return kinds[kind] || version || (code && "HTTP " + code) || (instance && "worker-" + instance) ||
       (row.name === "checkout_connect_ms" && "p95") || app || text("Итого", "Total");
   }
+
+  function updateVerification() {
+    verification.hidden = !senior || run.phase !== "verify" || run.proofs.some(proof => proof.kind === "signal");
+    if (verification.hidden) return;
+    const exploring = board === "prometheus";
+    const command = "promql " + (exploring ? query : data.panels[0].expr);
+    let reason;
+    if (comparing) reason = text("Отключи сравнение ночей.", "Turn off night comparison.");
+    else if (selectedTime !== last) reason = text("Выбери последний замер на графике.", "Select the latest sample on the chart.");
+    else if (exploring && editor.value.trim() !== query) reason = text("Сначала выполни изменённый запрос.", "Run the edited query first.");
+    else if (!run.read(command)?.signal) reason = text("Запроси текущее значение метрики сервиса.", "Query the current service metric.");
+    verify.disabled = Boolean(reason);
+    if (verifyInfo.textContent !== (reason || command)) verifyInfo.textContent = reason || command;
+    return reason ? null : command;
+  }
+
+  editor.oninput = updateVerification;
+  verify.onclick = () => {
+    if (root.hidden || (daily && refreshDaily()) || (interview && !interviewAcceptsCommands())) return;
+    const command = updateVerification();
+    if (!command) return;
+    // Submit through the shell so history, Daily cost and proof order stay identical.
+    navigate("terminal");
+    const prompt = $("#command");
+    const pending = prompt.value;
+    prompt.value = command;
+    $("#command-form").requestSubmit();
+    if (view === "terminal") prompt.value = pending;
+  };
 
   function showTime(index) {
     const stamp = clock(data.minutes[index]);
@@ -83,6 +116,7 @@ const renderMonitoring = (() => {
       p.range.setAttribute("aria-valuetext", stamp + " UTC · " + values.join(" · "));
     }
     $("#query-time").textContent = stamp + " UTC";
+    if (index === selectedTime) updateVerification();
   }
 
   function lockTime(index) {
@@ -259,7 +293,11 @@ const renderMonitoring = (() => {
   function markEvents() {
     const output = $("#monitor-markers");
     output.replaceChildren();
-    for (const [ix, name] of [[data.deploy, text("Релиз", "Release")],
+    let release = text("Релиз", "Release");
+    if (run.pair.id === "ledger" && (run.index === 1 || comparing)) {
+      release += comparing ? " + NetworkPolicy (02)" : " + NetworkPolicy";
+    }
+    for (const [ix, name] of [[data.deploy, release],
       [data.alert, text("Алерт", "Alert")], [data.change, text("Правка", "Change")]]) {
       if (ix === null || ix > last) continue;
       const mark = button("monitor-event", "", name + " · " + clock(data.minutes[ix]));
@@ -387,7 +425,7 @@ const renderMonitoring = (() => {
     const both = !exploring && comparing;
     chartArea.hidden = exploring;
     explorer.hidden = !exploring;
-    compare.hidden = exploring || Boolean(daily);
+    compare.hidden = exploring || Boolean(challenge);
     compare.title = compare.textContent.trim();
     pressed(compare, both);
     all("[data-board]").forEach(btn => pressed(btn, btn.dataset.board === board));
@@ -400,6 +438,7 @@ const renderMonitoring = (() => {
     panels = [];
     if (exploring) drawQuery();
     else drawOverview();
+    verify.textContent = text("Проверить в терминале", "Verify in terminal") + (challenge ? text(" · +1 команда", " · +1 command") : "");
     play.disabled = !panels.length;
     showTime(selectedTime);
     downloads();
@@ -440,8 +479,8 @@ const renderMonitoring = (() => {
       return;
     }
     pauseSignal();
-    service.disabled = cycle.disabled = Boolean(daily);
-    if (daily) comparing = false;
+    service.disabled = cycle.disabled = Boolean(challenge);
+    if (challenge) comparing = false;
     data = monitorSnapshot(run);
     overlay = monitorSnapshot({pair: run.pair, index: 1 - run.index, phase: "inspect"});
     if (entering) {

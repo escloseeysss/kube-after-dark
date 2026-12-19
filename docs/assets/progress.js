@@ -3,38 +3,74 @@
 const practiceSessions = new Map();
 const seniorSessions = new Map();
 const dailySessions = new Map();
+const replaySessions = new Map();
 let activeMode = "practice";
 let daily = null;
+let friend = null;
+let interview = null;
+let challenge = null;
 let senior = false;
 let sessions = practiceSessions;
 let progressKey = "kad:shift:v1:";
 const savedLines = 100;
 let canSave = true;
 
-function selectMode(mode) {
-  if (run && mode === activeMode && (!daily || daily.day === dailyCalendar.day())) return;
+function selectMode(mode, pinned = "", version) {
+  if (run && mode === activeMode) {
+    if (friend && friendLink.key(friend) === friendLink.key(pinned)) return slotById(friend.id);
+    if (!challenge || (daily && pinned === daily.pinned && (!pinned || daily.version === version)
+        && (daily.archive || daily.day === dailyCalendar.day()))) return;
+  }
   activeMode = mode;
   senior = mode !== "practice";
-  daily = mode === "daily" ? loadDaily() : null;
-  sessions = daily ? dailySessions : senior ? seniorSessions : practiceSessions;
-  progressKey = daily ? "kad:daily:v1:" : senior ? "kad:senior:v1:" : "kad:shift:v1:";
-  if (daily) {
-    restoreDaily();
-    return slotById(daily.id);
+  daily = mode === "daily" ? loadDaily(pinned, version) : null;
+  friend = mode === "friend" ? pinned : null;
+  interview = null;
+  if (mode === "interview") {
+    progressKey = "kad:interview:v1:";
+    return loadInterview();
   }
+  challenge = friend || daily;
+  if (challenge) {
+    if (friend || daily.archive) {
+      progressKey = friend ? "kad:friend:" + friendLink.key(friend) + ":" : "kad:replay:v" + daily.version + ":" + daily.day + ":";
+      if (!replaySessions.has(progressKey)) replaySessions.set(progressKey, new Map());
+      sessions = replaySessions.get(progressKey);
+    } else {
+      sessions = dailySessions;
+      progressKey = "kad:daily:v1:";
+    }
+    restoreChallenge();
+    return slotById(challenge.id);
+  }
+  sessions = senior ? seniorSessions : practiceSessions;
+  progressKey = senior ? "kad:senior:v1:" : "kad:shift:v1:";
   return restoreProgress();
 }
 
 function showSaveNotice() {
-  $("#daily-save").hidden = !daily || canSave;
+  $("#daily-save").hidden = !challenge || canSave;
+  if (friend || interview || daily?.archive) $("#daily-save").textContent = text("Прогресс сохранится только в этой вкладке.", "Progress stays in this tab.");
   $("#save-notice").textContent = canSave
-    ? daily ? text("Дни и результаты сохраняются в этом браузере.", "Days and results are saved in this browser.")
+    ? interview ? text("Попытка сохраняется в этом браузере. Перезагрузка и смена режима не останавливают таймер.",
+      "Your attempt is saved in this browser. Reloading or switching modes does not pause the clock.")
+    : friend ? text("Прогресс вызова сохраняется отдельно в этом браузере.", "This challenge is saved separately in this browser.")
+    : daily?.archive ? text("Тренировка сохраняется отдельно и не влияет на серию.", "Replay progress is saved separately and does not affect your streak.")
+    : daily ? text("Дни и результаты сохраняются в этом браузере.", "Days and results are saved in this browser.")
     : text("Прогресс и команды сохраняются в этом браузере. Примеры не влияют на смену.",
       "Progress and commands are saved in this browser. Examples do not affect your shift.")
     : text("Браузер не может сохранить смену. Скачай отчёт перед закрытием страницы.",
       "This browser cannot save the shift. Download your report before leaving.");
   if (!canSave) $(".desk-foot [data-text=local]").textContent =
     text("Прогресс не сохраняется", "Progress is not saved");
+}
+
+function readSavedValue(key) {
+  let raw;
+  try { raw = localStorage.getItem(progressKey + key); }
+  catch { canSave = false; return; }
+  if (!raw || raw.length > 250000) return;
+  try { return JSON.parse(raw); } catch { return; }
 }
 
 function storeProgress(id, value) {
@@ -56,16 +92,17 @@ function saveProgress(shift) {
     if (remaining < 0) break;
     log.unshift(entry);
   }
-  const actions = senior ? {milestones: shift.milestones}
+  const actions = senior ? {milestones: shift.milestones, count: shift.commandCount}
     : {hint: shift.hint, misses: [...shift.misses], commands: [...shift.commands.values()]};
   const record = {...actions, phase: shift.phase, history: shift.history.slice(-savedLines), log};
-  if (daily) return saveDaily(record, shift);
+  if (interview) return saveInterview(record);
+  if (challenge) return saveChallenge(record, shift);
   storeProgress(shift.id, JSON.stringify(record));
   storeProgress("last", shift.id);
 }
 
 function resetProgress(id) {
-  if (daily) return;
+  if (challenge) return;
   for (const slot of resultSlots) {
     if (id && slot.id !== id) continue;
     sessions.delete(slot.id);
@@ -78,7 +115,6 @@ function readShift(slot, data) {
   const pair = pairs.find(p => p.id === slot.scene.id);
   if (senior) return readSenior(pair, slot.number - 1, data, savedLines);
   const shift = new Shift(pair, slot.number - 1);
-  const checkFor = cmd => typeof cmd === "string" && cmd.length <= 160 ? lookupCommand(pair, cmd) : -1;
   if (!Array.isArray(data.commands) || data.commands.length > pair.commands.length ||
       !Array.isArray(data.misses) || data.misses.length >= pair.fixes.length ||
       !Array.isArray(data.history) || data.history.length > savedLines ||
@@ -86,7 +122,7 @@ function readShift(slot, data) {
 
   // Recompute clues and score from accepted actions against the current scenario.
   for (const cmd of data.commands) {
-    const i = checkFor(cmd);
+    const i = shift.read(cmd, false)?.check;
     if (!shift.inspect(i)) return;
     shift.commands.set(i, cmd);
   }
@@ -98,7 +134,8 @@ function readShift(slot, data) {
   if (data.phase !== "inspect") shift.apply(shift.night.fix);
   if (data.phase === "done" && shift.phase === "verify") shift.inspect(shift.night.verify);
   if (shift.phase !== data.phase) return;
-  shift.history = data.history.filter(cmd => ["help", "history", "clear"].includes(cmd) || checkFor(cmd) >= 0);
+  shift.history = data.history.filter(cmd => ["help", "history", "clear"].includes(cmd) ||
+    shift.read(cmd, false) || (shift.phase !== "inspect" && shift.read(cmd, true)));
   shift.log = [];
   for (const entry of data.log) {
     if (entry.tool === "help") shift.log.push({tool: "help"});
@@ -109,10 +146,12 @@ function readShift(slot, data) {
     } else if (entry.check === 0 && entry.command === undefined && !entry.recovered) {
       shift.log.push({check: 0});
     } else {
-      const check = checkFor(entry.command);
-      if (check < 0 || check !== entry.check) return;
-      if (entry.recovered && (shift.phase !== "done" || check !== shift.night.verify)) return;
-      shift.log.push({check, command: entry.command, recovered: Boolean(entry.recovered)});
+      const {command, check, after = false, recovered = false} = entry;
+      if (typeof after !== "boolean" || typeof recovered !== "boolean" || (after && shift.phase === "inspect")) return;
+      const result = shift.read(command, after || recovered);
+      if (!result || result.check !== check) return;
+      if (recovered && (shift.phase !== "done" || check !== shift.night.verify)) return;
+      shift.log.push({check, command, after, recovered});
     }
   }
   if (shift.phase === "done" && !shift.log.at(-1)?.recovered) return;
@@ -150,10 +189,14 @@ function restoreProgress() {
 
 // Re-read the latest value instead of replaying stale events from a background tab.
 window.addEventListener("storage", event => {
-  if (daily) {
+  if (interview) {
+    if (canSave && (!event.key || event.key === progressKey + "run")) syncInterview();
+    return;
+  }
+  if (challenge) {
     if (canSave && (!event.key || event.key.startsWith(progressKey))) {
-      restoreDaily();
-      if (["daily", "postmortem"].includes(view) && sessions.get(daily.id)?.phase !== "done") {
+      restoreChallenge();
+      if (["daily", "postmortem"].includes(view) && sessions.get(challenge.id)?.phase !== "done") {
         return navigate("terminal", selectedSlot(), {replace: true});
       }
       renderTerminal();

@@ -26,7 +26,7 @@ function exampleResults() {
 
 function hasActivity(shift) {
   return shift && (shift.phase !== "inspect" || shift.hint || shift.commands?.size > 0 ||
-    (shift instanceof SeniorShift && shift.history.some(cmd => !seniorHelp.test(cmd) && cmd !== "clear" && cmd !== "history")));
+    shift.history.some(cmd => !seniorHelp.test(cmd) && cmd !== "clear" && cmd !== "history"));
 }
 
 function scoreSheet() {
@@ -91,6 +91,7 @@ $(".result-list").onpointerleave = () => showPeaks(incidents[1]);
 function renderResults() {
   const sheet = scoreSheet();
   const {count, points, hints, misses, items, complete} = sheet;
+  $("#results .star-line").hidden = !complete || Boolean(summaryPreview || exampleId);
   const started = items.some(item => hasActivity(item.shift));
   const put = (selector, value) => { $(selector).textContent = value; };
   const progress = count + "/" + items.length;
@@ -138,6 +139,7 @@ function renderResults() {
   put("#result-card span", text("Карточка смены", "Shift card"));
   file.hidden = !count;
   $("#result-copy").hidden = !count;
+  $("#result-invite").hidden = Boolean(summaryPreview || !count);
   if (count) {
     file.download = "kube-after-dark-" + (senior ? "senior-" : summaryPreview ? "example-" : "") + "shift-" + language + ".md";
     file.href = "data:text/markdown;charset=utf-8," + encodeURIComponent(shiftReport(sheet, state));
@@ -217,15 +219,15 @@ $("#result-continue").onclick = () => {
     openSlot(resultSlots[0]);
   };
   pop(text("Новая смена?", "New shift?"), node("p", "", text(
-    "Счёт, команды и разборы всех шести инцидентов сбросятся. Если нужен отчёт, сначала скачай его.",
-    "This clears the score, commands and postmortems for all six incidents. Download the report first if you want to keep it."
+    "Счёт, команды и разборы всех инцидентов этой смены сбросятся. Если нужен отчёт, сначала скачай его.",
+    "This clears the score, commands and postmortems for this shift. Download the report first if you want to keep it."
   )), confirm);
 };
 
 let copyTimer;
 $("#result-copy").onclick = () => {
   const {points, count} = scoreSheet();
-  const url = drillURL(incidents[0], 1);
+  const url = drillURL();
   const title = senior ? "Senior DevOps" : summaryPreview ? text("Пример смены", "Example shift") : text("Ночная смена", "Night shift");
   const message = "Kube After Dark · " + title + " · " + points + "/" + possible +
     "\n" + text("Закрыто инцидентов ", "Resolved incidents ") + count + "/" + resultSlots.length + "\n" + url;

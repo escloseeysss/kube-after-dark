@@ -1,0 +1,26 @@
+checkout.mp4
+The simulated terminal shows Ready pods during a checkout outage. After diagnosis, the error rate drops to zero. The same alert returns on Night 2.
+
+cover.png
+Kube After Dark. Same 503. Different root cause. A checkout alert reaches 100% at 02:17 UTC.
+
+checkout.gif
+A Kubernetes on-call game in a browser. The player investigates a checkout outage and checks the recovery in Grafana.
+
+pods.png
+Терминал Kube After Dark. Три пода checkout и шлюз готовы, перезапусков нет.
+
+recovery.png
+На графике Grafana доля HTTP 503 падает со 100% до нуля в 02:18.
+
+ledger.png
+Инцидент Ledger в 05:28. Все поды готовы, но сервис потерял связь с PostgreSQL.
+
+duel.png
+Создание вызова по первой ночи Checkout с целью в восемь команд.
+
+interview.png
+Режим интервью. На восстановление сервиса и два вопроса отведено 15 минут.
+
+timer.png
+Kube After Dark interview timer at 15:00 before the incident starts.

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#09090b">
+<title>Kube After Dark · Презентация и анонсы</title>
+<meta name="description" content="Две ночи с одним алертом в Kubernetes. Презентация Kube After Dark, 11-секундное демо, тексты и скриншоты.">
+<meta property="og:title" content="Kube After Dark · Ночная смена в Kubernetes">
+<meta property="og:description" content="Все поды готовы, а заказы получают 503. Что проверите дальше?">
+<meta property="og:image" content="https://escloseeysss.github.io/kube-after-dark/preview.png?v=7">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/mark.svg">
+<link rel="stylesheet" href="ui/site.css">
+<script defer src="ui/content.js"></script>
+<script defer src="ui/app.js"></script>
+</head>
+<body>
+<div class="frame" id="top">
+<header class="rail"><a class="brand" href="#top"><img src="../assets/mark.svg" alt="" width="34" height="34">Kube After Dark</a>
+<nav aria-label="Разделы"><a href="#top" aria-current="location">Презентация</a><a href="#posts">Анонсы</a><a href="#media">Медиа</a></nav>
+<a class="external" href="https://github.com/escloseeysss/kube-after-dark" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗︎</span></a>
+</header>
+<main>
+<h1 class="sr">Kube After Dark. Презентация и анонсы</h1>
+<section id="talk" aria-label="Презентация на 10 слайдов">
+<div id="stage"><div id="screen">
+<img src="ui/slides/1.png" width="1280" height="720" id="slide" draggable="false" alt="Kube After Dark">
+<button id="introplay" aria-label="Посмотреть видеодемо" title="Демо Checkout · 00:11"></button>
+<a id="source" aria-label="Репозиторий Kube After Dark" href="https://github.com/escloseeysss/kube-after-dark" target="_blank" rel="noopener"></a>
+<a id="first" aria-label="Открыть первую ночь Checkout" target="_blank" rel="noopener" href="https://escloseeysss.github.io/kube-after-dark/?lang=ru#checkout-1" hidden></a>
+<a id="launch" aria-label="Открыть вторую ночь Checkout" target="_blank" rel="noopener" href="https://escloseeysss.github.io/kube-after-dark/?lang=ru#checkout-2" hidden></a>
+</div></div>
+<div class="controls rail">
+<div class="steps"><button id="prev" class="arrow" aria-label="Предыдущий слайд" title="Назад (←)">←</button><button id="next" class="arrow" aria-label="Следующий слайд" title="Дальше (→)">→</button>
+<div class="counter mono" aria-live="polite"><span id="page">01</span> / 10</div><div id="ticks" aria-label="Быстрый переход"></div></div>
+<div class="tools"><button id="notes-btn" aria-expanded="false" aria-controls="speaker" title="Заметки (N)"><span class="note-icon"></span>Заметки</button><button id="video" aria-haspopup="dialog"><span class="play"></span>Демо <small>00:11</small></button><button id="expand" aria-label="На весь экран" title="На весь экран (F)"><span class="expand"></span></button><a class="primary" href="Kube-After-Dark.pptx" download><span>Скачать</span> PPTX <span class="download">↓</span></a></div>
+</div>
+<div id="speaker" class="split" hidden><div><span class="eyebrow">Заметки докладчика</span><h3 id="slide-title"></h3></div><p id="notes"></p></div>
+</section>
+<section id="posts" aria-labelledby="post-title">
+<div class="section-top split rail">
+<div><div class="eyebrow">Тексты / RU + EN</div><h2 id="post-title">Анонсы</h2></div>
+<div><div id="chooser" role="group" aria-label="Тема анонса"><button data-list="about" aria-pressed="true">Об игре</button><button data-list="release" aria-pressed="false">Новые режимы</button></div>
+<p id="timing"></p></div></div>
+<div class="split border"><div id="channels" role="group" aria-label="Выбрать анонс"></div>
+<article class="draft">
+<div class="draft-top"><span id="info" class="mono"></span><a id="save" download></a><button class="primary" id="copy">Копировать <span class="copy"></span></button></div>
+<div id="draft-body" tabindex="0"></div>
+<div class="attachment"><a id="attach" download></a><p id="tip"></p></div>
+</article></div></section>
+<section id="media" aria-labelledby="media-title">
+<div class="section-top split rail">
+<div><div class="eyebrow">MP4 / GIF / PNG</div><h2 id="media-title">Медиа</h2></div>
+<div class="context"><p>Демо и скриншоты игры. Выберите файл для просмотра или скачайте <a href="media/alt.txt" download>описания для публикаций</a>.</p></div>
+</div>
+<div class="split border">
+<div id="files" role="group" aria-label="Выбрать медиафайл"></div>
+<div class="viewer"><div id="asset"></div>
+<div class="file-spec"><span class="mono" id="format"></span><a class="primary" id="download" download>Скачать <span class="download">↓</span></a></div>
+</div></div>
+</section></main>
+<footer class="rail"><a href="#top" class="brand"><img src="../assets/mark.svg" alt="" width="26" height="26">Kube After Dark</a><span class="mono">© escloseeysss</span><a class="external" href="https://escloseeysss.github.io/kube-after-dark/?lang=ru#checkout-1" target="_blank" rel="noopener">Играть <span>↗︎</span></a></footer>
+</div>
+<dialog id="movie" aria-labelledby="movie-title"><div><div id="movie-title" class="eyebrow">Checkout / Senior DevOps</div><button aria-label="Закрыть демо" id="close">×</button></div>
+<video preload="none" src="media/checkout.mp4" aria-label="Диагностика в терминале и Grafana" controls playsinline muted></video>
+<div><span class="mono">EN / 00:11 / MP4</span><a href="media/checkout.mp4" download>Скачать MP4 ↓</a></div></dialog>
+<div id="message" role="status"></div>
+</body></html>

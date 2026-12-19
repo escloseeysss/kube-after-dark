@@ -170,7 +170,7 @@
   .result-caption span:first-child::before { display: inline-block; background: transparent; border: 1px solid var(--color-steel) }
   .complete .result-caption span:first-child::before { background: var(--color-signal); border-color: var(--color-signal) }
   .subtotal { letter-spacing: .035em; color: #c7c7ce }
-  .results-table { grid-template-rows: repeat(3, 1fr) }
+  .results-table { grid-auto-rows: 1fr }
   .result-row {
     width: 100%;
     display: grid;
@@ -217,6 +217,13 @@
   .result-tools { gap: clamp(1rem,2.5vw,3rem) }
   .result-foot :is(a,button) { min-height: 44px }
   .result-tools:has(#result-file[hidden]) { display: none }
+  @media (min-width: 53.01rem) {
+    .results:has(.star-line:not([hidden])) {
+      .result-head { padding-block: 1.5svh 2.7svh }
+      .result-row { min-height: clamp(4rem, 8.5svh, 7rem); padding-block: .67rem }
+      .result-rail { padding-block: 2.5svh; gap: .9rem }
+    }
+  }
   .result-manual { width: 100%; min-height: 10rem; border: var(--line); padding: 1rem; font: .88rem/1.6 var(--font-mono); outline-offset: 1px }
   @media (hover:hover) {
     .result-row:hover { background-color: #ffffff08 }

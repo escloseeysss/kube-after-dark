@@ -44,6 +44,22 @@ resources:
     cpu: 1500m
 nodePool:
   size: ${revision === 18 || index === 0 ? 4 : 3}`
+  },
+  ledger: {
+    name: "ledger", deployed: "05:23", patched: "05:29",
+    baseline: index => ["database.host=" + (index ? "postgres" : "postgre"),
+      "networkPolicy.dbPort=" + (index ? 6432 : 5432), "replicaCount=3"],
+    changes: ["database.host=postgres", "networkPolicy.dbPort=5432", "replicaCount=6"],
+    policy: {
+      ru: "database.host — имя Service. networkPolicy.dbPort — исходящий TCP-порт к подам PostgreSQL. replicaCount — 3 или 6 реплик ledger.",
+      en: "database.host is the Service name. networkPolicy.dbPort is the egress TCP port to PostgreSQL pods. replicaCount allows 3 or 6 ledger replicas."
+    },
+    values: (index, revision) => `replicaCount: 3
+database:
+  host: ${revision === 17 && index === 0 ? "postgre" : "postgres"}
+  port: 5432
+networkPolicy:
+  dbPort: ${revision === 17 && index === 1 ? 6432 : 5432}`
   }
 };
 
@@ -54,7 +70,7 @@ function releasePolicy(pair) {
 function argoRead(pair, chart, fixed, command) {
   const {name, deployed} = chart;
   const sync = fixed ? "OutOfSync" : "Synced";
-  const health = fixed || pair.id === "checkout" ? "Healthy" : "Degraded";
+  const health = fixed || ["checkout", "ledger"].includes(pair.id) ? "Healthy" : "Degraded";
   if (command === "argocd app list") {
     return `NAME          NAMESPACE   STATUS      HEALTH
 ${name.padEnd(14)}${pair.namespace.padEnd(12)}${sync.padEnd(12)}${health}`;

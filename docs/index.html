@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#09090b">
-  <meta name="description" content="Six Kubernetes incidents. Practice with hints or take the Senior DevOps shift with simulated kubectl, Helm, Argo CD, PromQL and Loki.">
+  <meta name="description" content="Eight simulated Kubernetes incidents. Practice on call or take a 15-minute Senior DevOps interview with kubectl, Helm, Argo CD, PromQL and Loki.">
   <meta property="og:title" content="Kube After Dark · Same alert, different cause">
-  <meta property="og:description" content="A Kubernetes night shift in your browser. Can you solve both versions of each page?">
-  <meta property="og:image" content="https://escloseeysss.github.io/kube-after-dark/preview.png?v=6">
-  <meta property="og:image:width" content="1360">
-  <meta property="og:image:height" content="825">
-  <meta property="og:image:alt" content="Kube After Dark night shift. The checkout error graph spikes to 100% HTTP 503 at 02:17 UTC.">
+  <meta property="og:description" content="All pods are Ready. Every checkout returns 503. Can you fix it twice? Play eight Kubernetes incidents in your browser.">
+  <meta property="og:image" content="https://escloseeysss.github.io/kube-after-dark/preview.png?v=7">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="Kube After Dark · Same 503. Different root cause. A Kubernetes on-call game.">
   <meta name="twitter:card" content="summary_large_image">
   <title>Kube After Dark · Kubernetes on call</title>
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
@@ -19,6 +19,7 @@
   <script defer src="assets/cases/checkout.js"></script>
   <script defer src="assets/cases/worker.js"></script>
   <script defer src="assets/cases/rollout.js"></script>
+  <script defer src="assets/cases/ledger.js"></script>
   <script defer src="assets/shell.js"></script>
   <script defer src="assets/cluster.js"></script>
   <script defer src="assets/releases.js"></script>
@@ -32,11 +33,16 @@
   <script defer src="assets/results.js"></script>
   <script defer src="assets/share.js"></script>
   <script defer src="assets/daily-calendar.js"></script>
+  <script defer src="assets/friend-link.js"></script>
+  <script defer src="assets/interview-core.js"></script>
+  <script defer src="assets/interview-questions.js"></script>
   <script defer src="assets/progress.js"></script>
   <script defer src="assets/navigation.js"></script>
   <script defer src="assets/senior-ui.js"></script>
   <script defer src="assets/monitoring.js"></script>
   <script defer src="assets/daily.js"></script>
+  <script defer src="assets/friend.js"></script>
+  <script defer src="assets/interview.js"></script>
   <script defer src="assets/terminal.js"></script>
 </head>
 
@@ -71,11 +77,11 @@
           </svg>
           <span class="max-sm:sr-only" data-text="guide">Как играть</span>
         </button>
-        <a class="nav-link inline-flex items-center gap-0.5 sm:gap-1.5" href="https://github.com/escloseeysss/kube-after-dark" target="_blank" rel="noopener noreferrer">
-          <span>GitHub</span>
-          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M3 13 13 3M3.5 3H13v9.5"/>
+        <a class="nav-link nav-github inline-flex items-center gap-1.5" href="https://github.com/escloseeysss/kube-after-dark" target="_blank" rel="noopener noreferrer" data-label="star" aria-label="Поставить звезду на GitHub">
+          <svg class="star-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+            <path id="star-outline" d="m12 2 3.1 6.5 7.1 1-5.1 5 1.2 7-6.3-3.3-6.3 3.3 1.2-7-5.1-5 7.1-1Z"/>
           </svg>
+          <span>GitHub</span>
         </a>
         <div class="langs flex items-center font-mono" role="group" aria-label="Язык" data-label="language">
           <button type="button" lang="ru" aria-label="Русский" data-lang="ru" aria-pressed="true">RU</button>
@@ -102,16 +108,22 @@
         <p id="daily-save" role="status" data-text="dailySave" hidden>Сохранение недоступно. Серия останется в этой вкладке.</p>
         <div class="mode-switch font-mono" role="group" aria-label="Режим смены" data-label="mode">
           <button type="button" data-mode="practice" aria-pressed="true" data-text="practice">Практика</button>
-          <button type="button" data-mode="senior" aria-pressed="false" lang="en">
+          <button type="button" data-mode="senior" aria-pressed="false" lang="en" aria-label="Senior DevOps" title="Senior DevOps">
             <svg width="15" height="13" viewBox="0 0 15 13" fill="currentColor" aria-hidden="true">
               <path d="M0 8h3v5H0zm6-4h3v9H6zm6-4h3v13h-3z"/>
-            </svg>Senior DevOps
+            </svg>Senior
           </button>
           <button type="button" data-mode="daily" aria-pressed="false" lang="en" aria-label="Daily Challenge" title="Daily Challenge">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true">
               <path d="M2 3.5h12V14H2zM5 1v5m6-5v5M2 7h12"/><path stroke-width="2.5" d="M8 10.5h3"/>
             </svg>Daily
           </button>
+          <button type="button" data-mode="friend" aria-pressed="false" aria-label="Вызов другу" data-label="friendTitle">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M1 3h3l8 10h3m-3-3 3 3-3 3M1 13h3l2-2.5m4-5L12 3h3m-3-3 3 3-3 3"/>
+            </svg><span data-text="duel">Дуэль</span>
+          </button>
+          <button type="button" data-mode="interview" aria-pressed="false" data-text="interviewMode">Интервью</button>
         </div>
         <div class="launch flex max-sm:items-center sm:flex-col sm:items-start">
           <a id="start" class="cta group inline-flex items-center justify-between bg-signal text-ink font-bold"
@@ -128,11 +140,42 @@
             </svg>
             <span data-text="hint">В браузере, без кластера</span>
           </p>
+          <button type="button" id="interview-rules" aria-haspopup="dialog" hidden>
+            <span data-text="interviewRubric">Оценка</span> <span aria-hidden="true">↗</span>
+          </button>
+          <button id="friend-invite" class="invite-link" type="button" aria-haspopup="dialog" hidden>
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="m7 13 6-6M6 9 4 11a3.54 3.54 0 1 0 5 5l2-2m3-3 2-2a3.54 3.54 0 1 0-5-5L9 6"/>
+            </svg><span data-text="friendInvite">Пригласить друга</span>
+          </button>
         </div>
       </div>
 
       <figure class="visual relative isolate overflow-hidden" aria-label="Сигнал инцидента" data-label="signal">
         <div class="grid-plane absolute inset-0 pointer-events-none" aria-hidden="true"></div>
+        <div id="interview-face" hidden>
+          <div class="iv-status micro"><span id="iv-state"></span><span>MM / SS</span></div>
+          <div class="iv-instrument">
+            <svg viewBox="-250 -250 500 500" fill="none" aria-hidden="true" class="iv-dial">
+              <circle r="229" stroke="#ffffff35" stroke-dasharray="1 5"/>
+              <circle r="211" fill="#09090bd9" stroke="#ffffff24"/>
+              <circle r="198" pathLength="180" stroke="#a1a1aa" stroke-width="9" stroke-dasharray=".17 .83" transform="rotate(-90)"/>
+              <circle r="193" pathLength="60" stroke="#f4f4f5" stroke-width="19" stroke-dasharray=".077 .923" transform="rotate(-90)"/>
+              <circle r="174" stroke="#ffffff28"/>
+              <circle r="152" stroke="#ffffff24" stroke-dasharray="2 7"/>
+              <path d="M-246 0h64m364 0h64M0-246v64m0 364v64" stroke="#aaaab4"/>
+              <path d="M-120 0h-260M120 0h260" stroke="#ffffff40" stroke-dasharray="3 5"/>
+              <circle id="iv-arc" r="211" pathLength="1" stroke="#e4e4e7" stroke-width="1.8" stroke-dasharray="1 1" transform="rotate(-90)"/>
+              <g id="iv-hand" fill="#ff4d00">
+                <path d="M-8-232H8L0-221Z"/><path d="M-1.6-218h3.2v46h-3.2z"/>
+              </g>
+            </svg>
+            <p id="iv-clock-label" class="micro"></p>
+            <time class="iv-time" role="timer">15:00</time>
+            <div class="iv-wave" aria-hidden="true"></div>
+          </div>
+          <div class="iv-caption micro"><span>01 / CLI</span><span>02 / Q&amp;A</span></div>
+        </div>
         <div class="hud upper micro absolute inset-x-0 flex justify-between">
           <p class="flex items-center gap-2.5">
             <span class="signal-dot bg-signal" aria-hidden="true"></span>
@@ -145,6 +188,7 @@
           <img data-src="assets/checkout.webp" fetchpriority="high" width="2000" height="1300" alt="">
           <img data-src="assets/worker.webp" fetchpriority="high" width="2000" height="1300" alt="">
           <img data-src="assets/rollout.webp" fetchpriority="high" width="2000" height="1300" alt="">
+          <img data-src="assets/ledger.webp" fetchpriority="high" width="2000" height="1300" alt="">
           <div class="probe"><i></i></div>
           <div class="marker text-signal">
             <div class="plumb"></div>
@@ -181,6 +225,26 @@
       </figure>
     </main>
 
+    <div id="interview-strip" class="rule relative" hidden>
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div class="iv-cut"><span class="micro" data-text="passMark">Проходной балл</span><strong>80 <small>/ 100</small></strong></div>
+      <div class="iv-weight">
+        <div><span data-text="liveTask">Инцидент</span><strong>60</strong></div>
+        <div><span data-text="twoQuestions">Два вопроса</span><strong>40</strong></div>
+      </div>
+    </div>
+    <div id="friend-strip" class="rule relative" hidden>
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <button id="friend-edit" aria-haspopup="dialog" type="button">
+        <span class="micro" id="friend-ticket"></span>
+        <span><span id="friend-service"></span> <span aria-hidden="true">↗</span></span>
+      </button>
+      <div class="duel-track">
+        <div><span class="micro" data-text="friendYou">Ты</span><strong id="friend-count"></strong></div>
+        <div class="duel-meter" aria-hidden="true"><span></span><b class="font-mono">VS</b><span></span></div>
+        <div><span class="micro" id="friend-side"></span><strong id="friend-target"></strong></div>
+      </div>
+    </div>
     <div id="daily-strip" class="rule relative" hidden>
       <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
       <div class="daily-clock">
@@ -193,13 +257,17 @@
       </div>
       <ol class="daily-week"></ol>
       <div class="daily-chain"><span class="micro" data-text="dayStreak">Дней подряд</span><strong class="streak"></strong></div>
+      <div class="replay-note">
+        <span data-text="replayNotice">Тренировка не влияет на серию.</span>
+        <button type="button" data-today><span data-text="todayLink">К задаче дня</span> →</button>
+      </div>
     </div>
     <nav class="switcher rule relative grid" aria-label="Выбор инцидента" data-label="chooser">
       <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
       <div class="switch-head items-center justify-between">
         <div class="counter-label micro items-center">
           <span data-text="incident">Инцидент</span>
-          <span class="counter"><b id="number">01</b> <span class="slash">/</span> 03</span>
+          <span class="counter"><b id="number">01</b> <span class="slash">/</span> 04</span>
         </div>
         <div class="arrows flex">
           <button type="button" data-step="-1" data-label="previous" aria-label="Предыдущий инцидент">
@@ -223,6 +291,9 @@
         </button>
         <button class="case" type="button" aria-pressed="false" data-case="2">
           <span class="micro">04:53</span><span>Rollout</span>
+        </button>
+        <button class="case" type="button" aria-pressed="false" data-case="3">
+          <span class="micro">05:28</span><span>Ledger</span>
         </button>
       </div>
     </nav>
@@ -377,6 +448,7 @@
             </svg>
             <h3 id="console-name" class="font-mono font-normal">kubectl</h3>
             <span class="slash">/</span><span id="active-ns" class="font-mono"></span>
+            <time id="interview-timer" class="iv-time iv-running" role="timer" aria-label="Осталось времени" data-label="remainingTime" hidden></time>
           </div>
           <div class="console-tools flex items-center">
             <button type="button" id="commands"><span data-text="catalog">Команды</span></button>
@@ -487,12 +559,67 @@
         <span data-text="local">Симуляция без подключения к кластеру</span>
       </p>
       <div id="daily-remaining" hidden><span data-text="nextDaily">До обновления</span> <time class="countdown font-mono" role="timer"></time></div>
+      <button type="button" id="interview-stop" data-text="stopInterview" aria-haspopup="dialog" hidden>Завершить досрочно</button>
       <button id="restart" type="button" class="inline-flex items-center gap-2">
         <svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
           <path d="M2 2v5h5M2.5 7A6.8 6.8 0 1 1 3 12"/>
         </svg>
         <span data-text="restart">Начать заново</span>
       </button>
+    </div>
+  </section>
+
+  <section id="interview" class="mx-auto" aria-labelledby="iv-heading" tabindex="-1" hidden>
+    <header class="iv-head rule relative">
+      <a href="#top" class="wordmark inline-flex items-center gap-2 font-bold">
+        <img src="assets/mark.svg" alt="" width="34" height="34"> Kube After Dark
+      </a>
+      <time class="iv-time iv-running" role="timer" aria-label="Осталось времени" data-label="remainingTime"></time>
+      <div class="langs flex items-center font-mono" role="group" data-label="language" aria-label="Язык">
+        <button type="button" lang="ru" aria-label="Русский" data-lang="ru" aria-pressed="true">RU</button>
+        <span aria-hidden="true">/</span>
+        <button type="button" lang="en" aria-label="English" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+    </header>
+    <div class="iv-body">
+      <aside class="iv-rail">
+        <div class="micro" id="iv-kicker"></div>
+        <h2 id="iv-heading"></h2>
+        <div id="iv-art" class="relative">
+          <div class="grid-plane absolute inset-0"></div>
+          <img id="iv-ridge" width="2000" height="1300" alt="">
+          <span class="micro" id="iv-ticket"></span>
+        </div>
+        <p id="iv-incident"></p>
+        <p id="iv-stats" class="font-mono"></p>
+        <a href="#postmortem" id="iv-postmortem" hidden><span data-text="pmOpen">Открыть разбор</span> ↗</a>
+        <button type="button" id="iv-practice" hidden><span data-text="practiceAgain">Открыть в практике</span> ↗</button>
+      </aside>
+      <form id="interview-round">
+        <div class="iv-question-meta micro"><span id="iv-index"></span><span>+20</span></div>
+        <fieldset>
+          <legend id="interview-question"></legend>
+          <div id="interview-options"></div>
+        </fieldset>
+        <div class="iv-next">
+          <button id="iv-end" data-text="stopInterview" type="button" aria-haspopup="dialog">Завершить досрочно</button>
+          <button type="submit" class="cta" id="interview-confirm" disabled><span></span><span aria-hidden="true">→</span></button>
+        </div>
+      </form>
+      <div id="interview-result" hidden>
+        <div class="iv-result-head">
+          <div><strong id="interview-score"></strong><span class="font-mono"> / 100</span></div>
+          <a id="interview-save" download><span data-text="pmSave">Скачать .md</span> ↓</a>
+        </div>
+        <dl id="iv-grades"></dl>
+        <p id="iv-recommendation"></p>
+        <div id="iv-feedback"></div>
+        <div class="iv-next">
+          <a href="#top" data-text="back">К началу</a>
+          <button type="button" class="cta" id="interview-retry"><span data-text="newInterview">Новое интервью</span> <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -527,6 +654,7 @@
         </a>
       </div>
     </header>
+    <div id="iv-monitor" hidden><span data-text="interviewMode">Интервью</span><time class="iv-time iv-running" role="timer" aria-label="Осталось времени" data-label="remainingTime"></time></div>
     <div class="monitor-toolbar rule relative">
       <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
       <div class="monitor-heading">
@@ -535,7 +663,7 @@
           <h2 id="monitor-title"></h2>
           <svg aria-hidden="true" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path d="m4 8 8 8 8-8"/></svg>
           <select id="monitor-service" data-label="chooser" aria-label="Выбрать инцидент">
-            <option value="0">Checkout</option><option value="1">Workers</option><option value="2">Rollout</option>
+            <option value="0">Checkout</option><option value="1">Workers</option><option value="2">Rollout</option><option value="3">Ledger</option>
           </select>
         </div>
       </div>
@@ -562,6 +690,12 @@
           <button type="button" data-window="all" data-text="entirePeriod">Всё</button>
         </div>
       </div>
+    </div>
+
+    <div id="monitor-verification" class="rule relative" hidden>
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span id="monitor-verify-info" role="status"></span>
+      <button type="button" id="monitor-verify" aria-describedby="monitor-verify-info"></button>
     </div>
 
     <div id="grafana-view" class="rule relative">
@@ -706,6 +840,18 @@
           <h3 class="micro"><span>01</span><span data-text="pmCause">Первопричина</span></h3>
           <h4 id="pm-headline" class="font-bold text-balance"></h4>
           <p id="pm-cause" class="pm-copy"></p>
+          <figure id="db-path" hidden>
+            <figcaption>
+              <span class="font-mono">ledger → PostgreSQL</span>
+              <button type="button" aria-pressed="true"></button>
+              <button type="button" aria-pressed="false"></button>
+            </figcaption>
+            <ol class="font-mono" aria-live="polite" aria-atomic="true">
+              <li>PGHOST <strong></strong></li>
+              <li>DNS <strong></strong></li>
+              <li>TCP / 5432 <strong></strong></li>
+            </ol>
+          </figure>
           <details id="pm-evidence" class="pm-drawer">
             <summary>
               <svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.65" aria-hidden="true"><path d="m2 4 6 6-6 6m8-1h8"/></svg>
@@ -752,6 +898,7 @@
         <span data-text="resultsTitle">Итоги смены</span>
       </a>
       <button type="button" id="pm-compare" hidden data-text="pmCompare">Сравнить ночи</button>
+      <button type="button" id="pm-invite" class="invite-link" aria-haspopup="dialog" hidden><span data-text="friendTitle">Вызов другу</span> ↗</button>
       <button type="button" id="pm-next" class="primary-action cta">
         <span></span>
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 12h18M13 4l8 8-8 8"/></svg>
@@ -779,12 +926,22 @@
         <p id="daily-cost"></p>
       </div>
       <div class="day-verdict">
-        <div><p id="daily-goal" class="micro"></p><h3 data-text="dayRestored">Сервис восстановлен</h3></div>
+        <div><p id="daily-goal" class="micro"></p><h3 data-text="dayRestored">Сервис восстановлен</h3><h3 id="friend-verdict"></h3></div>
         <p id="daily-outcome"></p>
       </div>
     </div>
     <div class="day-split rule relative">
       <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div class="replay-note">
+        <span data-text="replayNotice">Тренировка не влияет на серию.</span>
+        <button type="button" data-today><span data-text="todayLink">К задаче дня</span> →</button>
+      </div>
+      <div id="friend-board" hidden>
+        <div class="micro"><span data-text="friendYou">Ты</span><span id="friend-compare-label"></span></div>
+        <div class="duel-metrics"><strong id="friend-my-points"></strong><span data-text="friendPoints">Баллы</span><strong id="friend-their-points"></strong></div>
+        <div class="duel-metrics"><strong id="friend-my-count"></strong><span data-text="dailyCommands">Команды</span><strong id="friend-their-count"></strong></div>
+        <button id="friend-again" type="button"><span data-text="friendAgain">Ещё раз</span> ↻</button>
+      </div>
       <dl class="daily-stats">
         <div><dt class="micro" data-text="dayStreak">Дней подряд</dt><dd class="streak"></dd></div>
         <div><dt data-text="bestDays">Рекорд серии</dt><dd id="daily-best"></dd></div>
@@ -808,7 +965,9 @@
         <span class="micro" data-text="nextDaily">До обновления</span>
         <time class="countdown font-mono" role="timer"></time>
       </div>
-      <div>
+      <div class="day-tools">
+        <button type="button" class="invite-link" id="day-invite" aria-haspopup="dialog"><span data-text="friendTitle">Вызов другу</span> ↗</button>
+        <button type="button" class="invite-link" id="friend-reply" aria-haspopup="dialog" hidden><span data-text="friendReply">Ответный вызов</span> ↗</button>
         <button type="button" id="daily-copy"><span data-text="copyScore">Скопировать итог</span> ↗</button>
         <button type="button" id="daily-card" class="cta" aria-haspopup="dialog"><span data-text="dailyCard">Карточка дня</span> ↓</button>
       </div>
@@ -910,6 +1069,7 @@
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 18V2M3 9l7-7 7 7"/></svg>
       </a>
       <div class="result-tools flex items-center">
+        <button id="result-invite" type="button" class="invite-link" aria-haspopup="dialog" hidden><span data-text="friendTitle">Вызов другу</span> ↗</button>
         <a id="result-file" class="inline-flex items-center gap-2" download>
           <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M2 12v5h16v-5"/></svg>
           <span data-text="pmSave">Скачать .md</span>
@@ -921,6 +1081,58 @@
       </div>
     </footer>
   </section>
+
+  <template id="star-invite">
+    <aside class="star-line">
+      <span data-text="useful">Тренировка пригодилась?</span>
+      <a href="https://github.com/escloseeysss/kube-after-dark" target="_blank" rel="noopener noreferrer">
+        <svg class="star-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><use href="#star-outline"/></svg>
+        <span data-text="star">Поставить звезду на GitHub</span>
+        <svg class="outbound" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13 13 3M3.5 3H13v9.5"/></svg>
+      </a>
+    </aside>
+  </template>
+
+  <dialog id="friend-setup" class="m-auto bg-ink text-paper" aria-labelledby="friend-title" aria-describedby="friend-explain">
+    <header>
+      <span id="friend-date" class="micro"></span>
+      <button type="button" id="friend-close" data-label="close" aria-label="Закрыть" autofocus>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg>
+      </button>
+    </header>
+    <div class="invite-scene">
+      <img id="friend-art" alt="" width="2000" height="1300">
+      <div class="micro" id="friend-caption"></div>
+      <h2 id="friend-title" data-text="friendTitle">Вызов другу</h2>
+    </div>
+    <div class="invite-fields">
+      <label>
+        <span class="micro" data-text="incident">Инцидент</span>
+        <select id="friend-case"></select>
+      </label>
+      <div class="invite-target">
+        <span id="friend-par-label" class="micro" data-text="dailyCommands">Команды</span>
+        <div role="group" aria-labelledby="friend-par-label">
+          <button type="button" id="friend-less" data-label="fewer" aria-label="Уменьшить цель">−</button>
+          <output id="friend-par" class="font-mono"></output>
+          <button type="button" id="friend-more" data-label="more" aria-label="Увеличить цель">+</button>
+        </div>
+      </div>
+    </div>
+    <div class="invite-content">
+      <button id="friend-use-score" type="button" aria-pressed="true"><i aria-hidden="true"></i><span></span></button>
+      <p id="friend-explain"></p>
+      <div class="invite-url">
+        <input type="text" readonly id="friend-url" class="font-mono" aria-label="Ссылка на вызов" data-label="friendLink" spellcheck="false">
+        <span id="friend-scope" class="micro"></span>
+      </div>
+      <p id="friend-status" role="status"></p>
+    </div>
+    <footer>
+      <button type="button" id="friend-play"></button>
+      <button type="button" id="friend-copy" class="cta"><span data-text="copyInvite">Копировать ссылку</span> <span aria-hidden="true">↗</span></button>
+    </footer>
+  </dialog>
 
   <dialog id="card-preview" class="m-auto bg-ink text-paper" aria-labelledby="card-title">
     <form method="dialog" class="flex items-center justify-between">

@@ -3,12 +3,31 @@
 const dailyCalendar = (() => {
   const interval = 86400000;
   const epoch = Date.UTC(2026, 0, 1);
-  const services = ["checkout", "worker", "rollout"];
+  const expanded = "2026-12-20";
+  const services = ["checkout", "worker", "rollout", "ledger"];
   const mod = (value, n) => ((value % n) + n) % n;
   const day = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
   const next = (now = Date.now()) => (Math.floor(now / interval) + 1) * interval;
 
-  function assignment(date) {
+  const versionFor = date => date >= expanded ? "2" : "1";
+
+  function sharedDay(value, version = versionFor(value)) {
+    if (version !== "1" && version !== versionFor(value)) return "";
+    if (!/^\d{4}-\d\d-\d\d$/.test(value) || value > day()) return "";
+    const time = Date.parse(value);
+    return Number.isFinite(time) && day(time) === value ? value : "";
+  }
+
+  function assignment(date, version = versionFor(date)) {
+    if (version === "2") {
+      const index = (Date.parse(date) - Date.parse(expanded)) / interval;
+      const block = Math.floor(index / 8);
+      const service = (index + block + 3) % 4;
+      const half = index % 8 < 4 ? 1 : 2;
+      const night = (block >> service) & 1 ? 3 - half : half;
+      return {id: services[service] + "-" + night, par: 7 + (index + 2 * block + 1) % 4};
+    }
+    // Keep every previously shared v1 incident and target reproducible.
     const index = (Date.parse(date) - epoch) / interval;
     const block = Math.floor(index / 6);
     const slot = mod(index, 6);
@@ -42,5 +61,5 @@ const dailyCalendar = (() => {
     return {streak, best, total: dates.size, week};
   }
 
-  return {day, next, assignment, stats};
+  return {day, next, versionFor, sharedDay, assignment, stats};
 })();

@@ -8,8 +8,10 @@ import { chromium } from "playwright-core";
 const tests = fileURLToPath(new URL(".", import.meta.url));
 const docs = join(tests, "../docs");
 const home = pathToFileURL(join(docs, "index.html")).href;
+// Published ticket numbers stay stable as new pairs join the journal.
+const tickets = ["checkout-1", "worker-1", "rollout-1", "checkout-2", "worker-2", "rollout-2", "ledger-1", "ledger-2"];
 const cases = [];
-for (const name of ["checkout", "worker", "rollout"]) {
+for (const name of ["checkout", "worker", "rollout", "ledger"]) {
   const script = readFileSync(join(docs, "assets", "cases", name + ".js"), "utf8");
   vm.runInNewContext(script, {
     registerPair(pair) {
@@ -19,7 +21,8 @@ for (const name of ["checkout", "worker", "rollout"]) {
     }
   });
 }
-assert.equal(cases.length, 6);
+assert.equal(cases.length, 8);
+assert.deepEqual(new Set(cases.map(item => item.id)), new Set(tickets));
 
 async function play(browser, name, viewport) {
   const mobile = name === "mobile";
@@ -47,6 +50,20 @@ async function play(browser, name, viewport) {
     });
     assert.ok(overflow <= 1, `${name} ${stage} overflows by ${overflow}px`);
     assert.deepEqual(errors, []);
+  }
+
+  async function checkStar(selector, label = "GitHub") {
+    const link = el(selector).and(page.getByRole("link", {name: label}));
+    assert.ok(await link.isVisible(), `${selector} should expose "${label}"`);
+    assert.equal(await link.getAttribute("href"), "https://github.com/escloseeysss/kube-after-dark");
+    assert.equal(await link.getAttribute("target"), "_blank");
+    assert.match(await link.getAttribute("rel"), /\bnoopener\b/);
+    if (selector === ".nav-github") {
+      assert.ok(await link.evaluate(anchor => {
+        const {x, y, width, height} = anchor.getBoundingClientRect();
+        return anchor.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      }), "GitHub link is reachable in the header");
+    }
   }
 
   async function openDashboard(expected) {
@@ -144,7 +161,28 @@ async function play(browser, name, viewport) {
     await checkLayout("worker comparison");
     await capture("comparison");
     await click("#monitor-compare");
-    await el("#monitor-night").selectOption("1");
+    await el("#monitor-service").selectOption("3");
+    for (const night of ["2", "1"]) {
+      await el("#monitor-night").selectOption(night);
+      assert.equal(await el("#monitor-ticket").textContent(), night === "2" ? "INC-008" : "INC-007");
+      assert.equal(await el("#metric-value").textContent(), "100%");
+      if (night === "2") {
+        assert.match(await el("#monitor-markers").textContent(), /NetworkPolicy/);
+        await click("#monitor-compare");
+        await checkLayout("ledger comparison");
+        await capture("ledger-comparison");
+        await click("#monitor-compare");
+      }
+      await click('#monitoring [data-board="prometheus"]');
+      assert.equal(await query.inputValue(), "ledger_db_errors_percent");
+      for (const [metric, affected] of [["ledger_dns_nxdomain_1m", "1"], ["ledger_tcp_timeouts_1m", "2"]]) {
+        await query.fill(metric + '{namespace="payments"}');
+        await query.press("Enter");
+        const value = await el("#query-results tbody td:last-child").textContent();
+        assert.equal(parseFloat(value), night === affected ? 100 : 0, metric);
+      }
+      await click('#monitoring [data-board="grafana"]');
+    }
     await el("#monitor-service").selectOption("0");
     await backToShell();
     assert.equal(await el("#clue-count").textContent(), "0/2");
@@ -157,9 +195,17 @@ async function play(browser, name, viewport) {
   assert.equal(await el("html").getAttribute("lang"), "en");
   assert.equal(await el("#start span").textContent(), "Start shift");
   await checkLayout("hero");
+  await checkStar(".nav-github");
+  for (const selector of ["#pm-star", "#result-star", "#daily-star"]) assert.ok(await el(selector).isHidden(), selector);
   await el("#terrain img.active").evaluate(img => img.decode());
   assert.equal(await page.evaluate(() => document.getAnimations().length), 0, "reduced motion");
   await page.screenshot({path: join(tests, name + ".png"), animations: "disabled"});
+  if (mobile) {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await checkLayout("compact hero");
+    await checkStar(".nav-github");
+    await page.setViewportSize(viewport);
+  }
   await el("#signal-seek").press("Home");
   assert.equal(await el("#value").textContent(), "0%");
   assert.equal(await el("#entries .event-body:not([hidden]) input[type=range]").inputValue(), "1");
@@ -172,6 +218,30 @@ async function play(browser, name, viewport) {
   await el("#signal-seek").press("Escape");
   assert.equal(await el("#signal-seek").inputValue(), "24");
 
+  await click('#top [data-case="3"]');
+  assert.equal(await el("#service").textContent(), "ledger");
+  assert.equal(await el("#value").textContent(), "100%");
+  if (mobile) {
+    await page.setViewportSize({width: 320, height: 740});
+    const ns = await el("#namespace").boundingBox();
+    const replay = await el("#play-signal").boundingBox();
+    assert.ok(ns.x + ns.width <= replay.x, "Ledger namespace must not overlap replay");
+    await page.setViewportSize(viewport);
+  }
+  await click("#top .jump-link");
+  await section("journal");
+  assert.equal(await el("#report-ledger .ticket").textContent(), "INC-007");
+  await click('#journal [data-night="2"]');
+  assert.equal(await el("#report-ledger .ticket").textContent(), "INC-008");
+  await checkLayout("ledger journal");
+  await click(journalAction);
+  await section("terminal");
+  assert.equal(await el("#active-ns").textContent(), "payments");
+  await click('#terminal a[href="#journal"]');
+  await click('#journal [data-night="1"]');
+  await click('#entries [aria-controls="report-checkout"]');
+  await click('#journal .log-end a[href="#top"]');
+  await section("top");
   if (mobile) {
     await page.setViewportSize({ width: 360, height: 800 });
     await el("#top .jump-link svg").waitFor();
@@ -188,11 +258,17 @@ async function play(browser, name, viewport) {
   let lang = "en";
   for (const [index, { pair, night, id }] of cases.entries()) {
     await section("terminal");
+    assert.equal(await el("#dispatch-id").textContent(), "INC-" + String(tickets.indexOf(id) + 1).padStart(3, "0"));
     assert.equal(await el("#active-ns").textContent(), pair.namespace);
     assert.equal(await lastOutput(), night.outputs[0]);
     const [first, second] = night.evidence;
     if (index === 0) {
       await checkMonitoring();
+      await submit("k get svc");
+      assert.match(await lastOutput(), /checkout\s+ClusterIP/);
+      await submit("k get pods -o wide");
+      assert.match(await lastOutput(), /IP\s+NODE/);
+      await checkLayout("wide pod list");
       await el("#command").fill("k get");
       assert.equal(await el("#command-options .candidate").count(), 2);
       await click("#candidate-1");
@@ -239,7 +315,7 @@ async function play(browser, name, viewport) {
       assert.equal(await el("#dispatch-id").textContent(), "INC-004");
       assert.equal(await el("#clue-count").textContent(), "2/2");
       assert.ok(await el("#verify-command").isVisible());
-      assert.equal(await el("#result-count").textContent(), "1/6");
+      assert.equal(await el("#result-count").textContent(), "1/8");
       assert.equal(await el("#result-total").textContent(), "80");
     }
     assert.ok(await el("#postmortem").isHidden());
@@ -249,6 +325,9 @@ async function play(browser, name, viewport) {
     assert.equal(await el("#postmortem").getAttribute("data-shift"), id);
     assert.equal(await el("#pm-cause").textContent(), night.cause[lang]);
     assert.equal(await el("#pm-docs").getAttribute("href"), night.docs);
+    if (index === 0) await checkStar("#pm-star", "Поставить звезду на GitHub");
+    else assert.ok(await el("#pm-star").isHidden());
+    if (index < cases.length - 1) assert.ok(await el("#result-star").isHidden());
     const moment = '#pm-readout [aria-hidden="false"] code';
     assert.equal(await el(moment).textContent(), "kubectl " + pair.commands[night.verify].cmd);
     await click('#pm-track input[value="1"]');
@@ -285,9 +364,10 @@ async function play(browser, name, viewport) {
   }
   await section("results");
   await page.reload();
-  assert.equal(await el("#result-count").textContent(), "6/6");
-  assert.equal(await el("#result-total").textContent(), "480");
+  assert.equal(await el("#result-count").textContent(), "8/8");
+  assert.equal(await el("#result-total").textContent(), "640");
   await checkLayout("summary");
+  await checkStar("#result-star", "Star on GitHub");
   await openScorecard();
   const dimensions = await el("#card-image").evaluate(async img => {
     await img.decode();
@@ -295,7 +375,7 @@ async function play(browser, name, viewport) {
   });
   assert.deepEqual(dimensions, [1200, 630]);
   const [png] = await Promise.all([page.waitForEvent("download"), click("#card-download")]);
-  assert.equal(png.suggestedFilename(), "kube-after-dark-480-en.png");
+  assert.equal(png.suggestedFilename(), "kube-after-dark-640-en.png");
   assert.equal(await png.failure(), null);
   const bytes = readFileSync(await png.path());
   assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
@@ -325,13 +405,19 @@ async function play(browser, name, viewport) {
   }
 
   await changeMode("senior");
-  assert.equal(await el("#result-count").textContent(), "0/6");
+  assert.equal(await el("#result-count").textContent(), "0/8");
+  assert.ok(await el("#result-star").isHidden());
   const settings = {
     "checkout-1": "service.selector.app=checkout", "checkout-2": "service.targetPort=8080",
     "worker-1": "batchSize=8", "worker-2": "startupProbe.budgetSeconds=90",
-    "rollout-1": "quota.cpu=8", "rollout-2": "nodePool.size=4"
+    "rollout-1": "quota.cpu=8", "rollout-2": "nodePool.size=4",
+    "ledger-1": "database.host=postgres", "ledger-2": "networkPolicy.dbPort=5432"
   };
-  const signals = {checkout: "checkout_http_503_percent", worker: "invoice_queue_depth", rollout: "rates_fresh_quotes_percent"};
+  const signals = {
+    checkout: "checkout_http_503_percent", worker: "invoice_queue_depth",
+    rollout: "rates_fresh_quotes_percent", ledger: "ledger_db_errors_percent"
+  };
+  const filters = {"checkout-2": "HTTP listening", "ledger-1": "NXDOMAIN", "ledger-2": "i/o timeout"};
   for (const [index, {pair, night, id}] of cases.entries()) {
     await click(`#results [data-result="${id}"]`);
     await section("terminal");
@@ -363,44 +449,73 @@ async function play(browser, name, viewport) {
     await submit("helm get values " + release);
     for (const check of night.evidence) {
       const fromLogs = check === 3 && pair.id !== "rollout";
-      await submit(fromLogs ? `loki {app="${release}"}` : "k " + pair.commands[check].cmd);
+      const filter = filters[id] ? ' |= "' + filters[id] + '"' : "";
+      await submit(fromLogs ? `loki {app="${release}"}` + filter : "k " + pair.commands[check].cmd);
+      if (fromLogs && filter) assert.ok((await lastOutput()).includes(filters[id]));
+    }
+    if (pair.id === "ledger") {
+      assert.equal(await el("#senior-stages li:first-child code").textContent(), "2/2");
+      await submit("k -n payments exec deploy/ledger -- nslookup " + (id === "ledger-1" ? "postgre" : "postgres"));
+      assert.match(await lastOutput(), id === "ledger-1" ? /NXDOMAIN/ : /10\.96\.14\.64/);
+      if (id === "ledger-2") {
+        await submit("k get events");
+        assert.match(await lastOutput(), /PolicyUpdated/);
+      }
     }
     await submit(`helm upgrade ${release} ./chart --reuse-values --set ${settings[id]}`);
     assert.equal(await el("#terminal").getAttribute("data-phase"), "verify");
     assert.ok(await el("#verify-command").isHidden());
+    if (pair.id === "ledger") {
+      await submit("k get pods");
+      assert.equal(await el("#senior-stages .passed").count(), 2, "healthy pods alone cannot prove DB recovery");
+    }
     const cluster = pair.id === "checkout" ? 'loki {app="gateway"} |= "201"' : "k " + pair.commands[night.verify].cmd;
     const metric = index % 2 ? "metrics" : `promql avg(${signals[pair.id]})`;
     const [first, second] = index % 2 ? [metric, cluster] : [cluster, metric];
     await submit(first);
     if (index < 2) await page.reload();
-    await openDashboard({checkout: "0%", worker: "12", rollout: "100%"}[pair.id]);
+    await openDashboard({checkout: "0%", worker: "12", rollout: "100%", ledger: "0%"}[pair.id]);
     await page.reload();
     await el("#grafana-view").waitFor();
+    assert.equal(await el("#monitor-verification").isVisible(), index % 2 === 0);
     await backToShell();
     assert.equal(await el("#terminal").getAttribute("data-phase"), "verify");
     assert.equal(await el('[data-mode="senior"]').getAttribute("aria-pressed"), "true");
     assert.equal(await el("#senior-stages .passed").count(), 3);
     assert.ok(await el("#postmortem").isHidden());
     await checkLayout("senior " + id + " verification");
-    await submit(second);
+    if (index === 0) {
+      await click('#terminal a[href="#monitoring"]');
+      await click("#monitor-primary .view-query");
+      await click("#monitor-verify");
+    } else await submit(second);
     await section("postmortem");
     assert.equal(await el("#pm-cause").textContent(), night.cause[lang]);
+    if (pair.id === "ledger") {
+      assert.match(await el("#pm-check").textContent(), /postgres:5432 - accepting connections/);
+      assert.ok((await el("#pm-evidence").textContent()).includes(filters[id]));
+      assert.equal(await el("#db-path .failed strong").textContent(), id === "ledger-1" ? "NXDOMAIN" : "timeout");
+      await click("#db-path button:last-child");
+      assert.deepEqual(await el("#db-path strong").allTextContents(), ["postgres", "10.96.14.64", "OK"]);
+    }
+    if (index === 0) await checkStar("#pm-star", "Поставить звезду на GitHub");
     await checkLayout("senior " + id + " postmortem");
     await click(index === cases.length - 1 ? "#pm-next" : "#pm-results");
     await section("results");
   }
   await page.reload();
-  assert.equal(await el("#result-count").textContent(), "6/6");
-  assert.equal(await el("#result-total").textContent(), "600");
+  assert.equal(await el("#result-count").textContent(), "8/8");
+  assert.equal(await el("#result-total").textContent(), "800");
   await checkLayout("senior summary");
-  assert.equal(await el("#result-hints").textContent(), "12");
+  await checkStar("#result-star", "Star on GitHub");
+  assert.equal(await el("#result-hints").textContent(), "16");
   await openScorecard();
-  assert.match(await el("#card-download").getAttribute("download"), /^kube-after-dark-senior-600-/);
+  assert.match(await el("#card-download").getAttribute("download"), /^kube-after-dark-senior-800-/);
   assert.equal(await el("#card-image").evaluate(async img => { await img.decode(); return img.naturalWidth; }), 1200);
   await click("#card-preview form button");
   await changeMode("practice");
-  assert.equal(await el("#result-count").textContent(), "6/6");
-  assert.equal(await el("#result-total").textContent(), "480");
+  assert.equal(await el("#result-count").textContent(), "8/8");
+  assert.equal(await el("#result-total").textContent(), "640");
 
   await click("#results .result-nav a");
   await section("journal");
@@ -419,7 +534,7 @@ async function play(browser, name, viewport) {
   assert.equal(await el("html").getAttribute("lang"), "ru");
   assert.equal(await el("#dispatch-id").textContent(), "INC-005");
   assert.equal(await el("#active-ns").textContent(), "jobs");
-  assert.equal(await el("#result-count").textContent(), "0/6");
+  assert.equal(await el("#result-count").textContent(), "0/8");
   await checkLayout("legacy link");
   await click('#terminal [data-lang="en"]');
   const shared = page.url();
@@ -432,6 +547,15 @@ async function play(browser, name, viewport) {
   assert.equal(await reader.locator("html").getAttribute("lang"), "en");
   assert.equal(await reader.locator("#dispatch-id").textContent(), "INC-005");
   assert.ok(await reader.locator("#command").isVisible());
+  await reader.goto(home + "?example=checkout-1#postmortem");
+  assert.equal(await reader.locator("#pm-state").textContent(), "Example");
+  assert.ok(await reader.locator("#pm-star").isHidden());
+  await reader.goto(home + "?example=summary#results");
+  await reader.locator("#results").waitFor();
+  assert.equal(await reader.locator("#result-total").textContent(), "750");
+  assert.equal(await reader.locator("#result-maximum").textContent(), "800");
+  assert.ok(await reader.locator("#result-star").isHidden());
+  await reader.close();
 
   // Keep one UTC assignment even if the test spans midnight.
   const today = new Date();
@@ -440,28 +564,30 @@ async function play(browser, name, viewport) {
   await click('[data-mode="daily"]');
   assert.equal(await el('[data-mode="daily"]').getAttribute("aria-pressed"), "true");
   for (const selector of ["#journal", ".switcher", "#results"]) assert.ok(await el(selector).isHidden(), selector);
-  const captureDaily = async (section, suffix) => {
+  const captureScreen = async (section, suffix) => {
     await page.evaluate(async () => { await document.fonts.ready; });
     await el(section).evaluate(root => root.scrollIntoView({block: "start", behavior: "instant"}));
     await checkLayout(suffix);
     await page.screenshot({path: join(tests, name + "-" + suffix + ".png"), animations: "disabled"});
   };
   await el("#terrain img[src]").evaluateAll(images => Promise.all(images.map(img => img.decode())));
-  await captureDaily("#top", "daily");
+  await captureScreen("#top", "daily");
   await click('#top [data-lang="ru"]');
-  await captureDaily("#top", "daily-ru");
+  await captureScreen("#top", "daily-ru");
+  await checkStar(".nav-github");
+  assert.ok(await el("#daily-star").isHidden());
   await click('#top [data-lang="en"]');
   await click("#start");
   await section("terminal");
   const dailyTicket = await el("#dispatch-id").textContent();
   const slot = Number(dailyTicket.slice(4)) - 1;
   assert.ok(slot >= 0 && slot < cases.length);
-  const {pair, night, id} = cases[(slot % 3) * 2 + Math.floor(slot / 3)];
+  const {pair, night, id} = cases.find(item => item.id === tickets[slot]);
   assert.equal(await el("#active-ns").textContent(), pair.namespace);
   assert.ok(await el("#restart").isHidden());
   await click('#terminal [data-lang="ru"]');
   await submit("help");
-  await captureDaily("#terminal", "daily-terminal-ru");
+  await captureScreen("#terminal", "daily-terminal-ru");
   assert.equal(await el("#daily-count").textContent(), "00");
   const [a, b] = night.evidence;
   await submit("k " + pair.commands[a].cmd);
@@ -469,7 +595,7 @@ async function play(browser, name, viewport) {
   await page.reload();
   assert.equal(await el("#dispatch-id").textContent(), dailyTicket);
   assert.equal(await el("#daily-count").textContent(), "01");
-  await openDashboard({checkout: "100%", worker: "840", rollout: "0%"}[pair.id]);
+  await openDashboard({checkout: "100%", worker: "840", rollout: "0%", ledger: "100%"}[pair.id]);
   assert.ok(await el("#monitor-service").isDisabled());
   assert.ok(await el("#monitor-night").isDisabled());
   await backToShell();
@@ -478,23 +604,29 @@ async function play(browser, name, viewport) {
   const release = pair.id === "rollout" ? "rates" : pair.id;
   await submit(`helm upgrade ${release} ./chart --reuse-values --set ${settings[id]}`);
   await submit("k " + pair.commands[night.verify].cmd);
-  await submit("metrics");
+  await click('#terminal a[href="#monitoring"]');
+  assert.match(await el("#monitor-verify").innerText(), /\+1 command/);
+  assert.equal(await el("#daily-count").textContent(), "04");
+  await click("#monitor-verify");
   await section("postmortem");
   assert.equal(await el("#daily-count").textContent(), "05");
+  assert.ok(await el("#pm-star").isHidden());
   await click("#pm-next");
   await section("daily");
   assert.ok(await el("#results").isHidden());
+  await checkStar("#daily-star", "Star on GitHub");
   await click("#daily-steps button:nth-child(3)");
   assert.match(await el("#daily-line").textContent(), /helm upgrade/);
   await click('#daily [data-lang="ru"]');
-  await captureDaily("#daily", "daily-result-ru");
+  await captureScreen("#daily", "daily-result-ru");
+  await checkStar("#daily-star", "Поставить звезду на GitHub");
   if (mobile) {
     await page.setViewportSize({width: 320, height: 700});
-    await captureDaily("#daily", "daily-compact");
+    await captureScreen("#daily", "daily-compact");
     await page.setViewportSize(viewport);
   }
   await click('#daily [data-lang="en"]');
-  await captureDaily("#daily", "daily-result");
+  await captureScreen("#daily", "daily-result");
   await page.reload();
   assert.equal(await el("#daily-score").textContent(), "100");
   await openScorecard("#daily-card");
@@ -507,12 +639,154 @@ async function play(browser, name, viewport) {
   await click('#daily a[href="#top"]');
   await section("top");
   assert.equal(await el("#start").getAttribute("href"), "#daily");
+  const yesterday = new Date(today.getTime() - 86400000).toISOString().slice(0, 10);
+  await page.goto(home + "?lang=ru&mode=daily&day=" + yesterday + "&v=1");
+  assert.ok(await el("#daily-strip .replay-note").isVisible());
+  assert.ok(await el("#daily-strip .daily-clock").isHidden());
+  assert.ok(await el(".day-mobile-streak").isHidden());
+  await checkLayout("archived Daily");
+  await click("#start");
+  await submit("helm list");
+  await page.reload();
+  assert.equal(await el("#daily-count").textContent(), "01");
+  assert.equal(await el("#phase-title").textContent(), "Архив Daily");
+  await click("#daily-strip [data-today]");
+  assert.ok(await el("#daily-strip .replay-note").isHidden());
+  assert.equal(await el("#start").getAttribute("href"), "#daily");
+  assert.equal(await el("#daily-count").textContent(), "05");
   await click('[data-mode="practice"]');
   assert.ok(await el("#results").isVisible());
   assert.ok(await el("#daily").isHidden());
+
+  const locale = mobile ? "ru" : "en";
+  await page.goto(home + "?lang=" + locale);
+  await click('[data-mode="friend"]');
+  assert.equal(await el('[data-mode="friend"]').getAttribute("aria-pressed"), "true");
+  await checkLayout("friend hero");
+  await click("#friend-invite");
+  await el("#friend-setup[open]").waitFor();
+  const invitation = async () => new URL(await el("#friend-url").inputValue());
+  await el("#friend-case").selectOption("worker-2");
+  assert.equal((await invitation()).searchParams.get("case"), "worker-2");
+  for (const id of ["ledger-1", "ledger-2"]) {
+    await el("#friend-case").selectOption(id);
+    assert.equal((await invitation()).searchParams.get("case"), id);
+    assert.equal(await el("#friend-caption").textContent(), (id === "ledger-1" ? "INC-007" : "INC-008") + " / payments / 05:28 UTC");
+  }
+  await el("#friend-case").selectOption("checkout-1");
+  const initial = Number((await invitation()).searchParams.get("par"));
+  await click("#friend-more");
+  const invite = await invitation();
+  assert.equal(invite.origin + invite.pathname, "https://escloseeysss.github.io/kube-after-dark/");
+  assert.deepEqual(Object.fromEntries(invite.searchParams), {
+    mode: "friend", v: "1", case: "checkout-1", lang: locale,
+    day: today.toISOString().slice(0, 10), par: String(initial + 1)
+  });
+  await checkLayout("friend setup");
+  await click("#friend-play");
+  await section("terminal");
+  assert.equal(await el("#dispatch-id").textContent(), "INC-001");
+  assert.equal(Number(await el("#daily-par").textContent()), initial + 1);
+
+  await page.goto(home + "?" + invite.searchParams);
+  assert.equal(await el("html").getAttribute("lang"), locale);
+  await click("#start");
+  await section("terminal");
+  assert.equal(await el("#dispatch-id").textContent(), "INC-001");
+  assert.equal(Number(await el("#daily-par").textContent()), initial + 1);
+  assert.equal(await el("#daily-count").textContent(), "00");
+  await submit("k describe svc checkout");
+  await page.reload();
+  assert.equal(await el("#daily-count").textContent(), "01");
+  await submit("k get pods --show-labels");
+  await submit("helm upgrade checkout ./chart --reuse-values --set " + settings["checkout-1"]);
+  await submit("k logs deploy/gateway");
+  await submit("metrics");
+  await section("postmortem");
+  assert.equal(await el("#daily-count").textContent(), "05");
+  await click("#pm-next");
+  await el("#daily #friend-verdict").waitFor();
+  assert.equal(await el("#daily-score").textContent(), "100");
+  await checkLayout("friend result");
+  await openScorecard("#daily-card");
+  assert.equal(await cardImage.evaluate(async img => { await img.decode(); return img.naturalWidth; }), 1200);
+  await click("#card-preview form button");
+  await click("#friend-reply");
+  await el("#friend-setup[open]").waitFor();
+  const reply = await invitation();
+  assert.deepEqual(Object.fromEntries(reply.searchParams), {
+    ...Object.fromEntries(invite.searchParams), par: "5", points: "100"
+  });
+  assert.equal(reply.hash, "");
+  await checkLayout("friend reply");
+  await click("#friend-close");
+  await page.goto(home + "?" + reply.searchParams);
+  await click("#start");
+  await section("terminal");
+  assert.equal(await el("#daily-count").textContent(), "00", "the scored rematch has its own progress");
+
+  await page.goto(home + "?lang=" + locale);
+  await click('[data-mode="interview"]');
+  assert.equal(await el("#interview-face time").textContent(), "15:00");
+  assert.ok(await el("#terminal").isHidden());
+  await click("#interview-rules");
+  await el("#guide[open]").waitFor();
+  assert.match(await el("#guide").textContent(), /80/);
+  await click("#guide form button");
+  await captureScreen("#top", "interview");
+  await click("#start");
+  await section("terminal");
+  const interviewTicket = await el("#dispatch-id").textContent();
+  const task = cases.find(item => item.id === tickets[Number(interviewTicket.slice(4)) - 1]);
+  assert.ok(task);
+  assert.equal(await el("#interview-timer").textContent(), "15:00");
+  await page.clock.setFixedTime(new Date(today.getTime() + 61000));
+  await page.reload();
+  assert.equal(await el("#interview-timer").textContent(), "13:59");
+  assert.equal(await el("#dispatch-id").textContent(), interviewTicket);
+  await click("#expand");
+  assert.ok(await el("#interview-timer").isVisible());
+  await click("#expand");
+  const command = i => "k " + task.pair.commands[i].cmd;
+  for (const clue of task.night.evidence) await submit(command(clue));
+  const chart = task.pair.id === "rollout" ? "rates" : task.pair.id;
+  await submit("helm upgrade " + chart + " ./chart --reuse-values --set " + settings[task.id]);
+  await submit(command(task.night.verify));
+  await click(".dispatch .monitor-link");
+  await section("monitoring");
+  assert.equal(await el("#iv-monitor time").textContent(), "13:59");
+  assert.ok(await el("#monitor-service").isDisabled());
+  await click("#monitor-verify");
+  await section("interview");
+  const bank = vm.runInNewContext(readFileSync(join(docs, "assets/interview-questions.js"), "utf8") + ";interviewQuestions");
+  for (const question of bank[task.id]) {
+    assert.equal(await el("#interview-question").textContent(), question.prompt[locale]);
+    assert.ok(await el("#postmortem").isHidden());
+    assert.ok(await el("#interview-confirm").isDisabled());
+    await click("#interview-options label:nth-child(" + (question.correct + 1) + ")");
+    await checkLayout("interview question");
+    await click("#interview-confirm");
+  }
+  assert.equal(await el("#interview-score").textContent(), "100");
+  assert.ok(decodeURIComponent(await el("#interview-save").getAttribute("href")).includes(bank[task.id][1].why[locale]));
+  await captureScreen("#interview", "interview-score");
+  await click("#iv-postmortem");
+  await section("postmortem");
+  await click("#pm-next");
+  await click("#interview-retry");
+  assert.notEqual(await el("#dispatch-id").textContent(), interviewTicket);
+  await click("#commands");
+  await page.clock.setFixedTime(new Date(today.getTime() + 961000));
+  await el("#interview-result").waitFor();
+  assert.ok(await el("#remedy").isHidden());
+  assert.equal(await el("#interview-score").textContent(), "0");
+  await click("#iv-practice");
+  await section("terminal");
+  assert.equal(await el('[data-mode="practice"]').getAttribute("aria-pressed"), "true");
+  await checkLayout("return from interview");
   await context.close();
   assert.deepEqual(errors, []);
-  console.log(name + " passed all six incidents in practice and senior modes plus Daily Challenge offline");
+  console.log(name + " passed all eight incidents in practice and senior modes plus Daily, Duel and Interview offline");
 }
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });

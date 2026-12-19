@@ -1,0 +1,7 @@
+02:17 UTC. Every checkout returns 503. All three pods are Ready.
+
+What’s your next kubectl command?
+
+I made Kube After Dark, a browser game where the same alert wakes you up twice. Different root cause each night.
+
+https://escloseeysss.github.io/kube-after-dark/#checkout-1

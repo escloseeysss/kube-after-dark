@@ -1,0 +1,14 @@
+You restored PostgreSQL connectivity by temporarily allowing all outbound traffic. The narrow rules for DNS and the database are in place now.
+
+How would you check that it’s safe to remove the temporary rule?
+
+That’s the kind of follow-up I wanted in a Kubernetes interview. I added an interview mode to Kube After Dark so you can practise the whole conversation.
+
+You get 15 minutes, one random incident and two questions about the incident you just handled. The hands-on part is worth 60 points. The questions are worth 40. Finish both parts with at least 80 to pass, then download your assessment as Markdown.
+
+Try it in your browser
+https://escloseeysss.github.io/kube-after-dark/?mode=interview
+
+What follow-up would you ask after a successful recovery?
+
+#Kubernetes #DevOps #SRE

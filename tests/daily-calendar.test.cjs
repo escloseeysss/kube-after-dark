@@ -18,7 +18,7 @@ test("the next UTC reset is strictly in the future, including leap day and New Y
   assert.equal(day(Date.parse("2026-01-01T03:30:00+04:00")), "2025-12-31");
 });
 
-test("every UTC block has all six incidents, with different services and command targets on adjacent days", () => {
+test("legacy v1 links keep all six incidents, with different services and command targets on adjacent days", () => {
   const ids = ["checkout-1", "worker-1", "rollout-1", "checkout-2", "worker-2", "rollout-2"];
   const targets = new Map(ids.map(id => [id, new Set()]));
   let previous;
@@ -26,7 +26,7 @@ test("every UTC block has all six incidents, with different services and command
     const cases = new Set();
     for (let i = 0; i < 6; i++) {
       const date = day(Date.UTC(2026, 0, 1 + block * 6 + i));
-      const {id, par} = assignment(date);
+      const {id, par} = assignment(date, "1");
       assert.ok(targets.has(id), date);
       assert.notEqual(id.split("-")[0], previous?.id.split("-")[0], date);
       assert.notEqual(par, previous?.par, date);
@@ -39,6 +39,28 @@ test("every UTC block has all six incidents, with different services and command
   for (const values of targets.values()) assert.deepEqual(values, new Set([7, 8, 9, 10]));
   assert.deepEqual({...assignment("2026-01-01")}, {id: "checkout-1", par: 7});
   assert.deepEqual({...assignment("2026-12-19")}, {id: "rollout-2", par: 9});
+});
+
+test("the expanded schedule rotates eight incidents without repeating a service or target on adjacent days", () => {
+  const ids = ["checkout", "worker", "rollout", "ledger"].flatMap(id => [id + "-1", id + "-2"]);
+  const targets = new Map(ids.map(id => [id, new Set()]));
+  let previous = assignment("2026-12-19");
+  for (let block = 0; block < 125; block++) {
+    const seen = new Set();
+    for (let offset = 0; offset < 8; offset++) {
+      const date = day(Date.UTC(2026, 11, 20 + 8 * block + offset));
+      const {id, par} = assignment(date);
+      assert.notEqual(id.split("-")[0], previous.id.split("-")[0], date);
+      assert.notEqual(par, previous.par, date);
+      targets.get(id).add(par);
+      seen.add(id);
+      previous = {id, par};
+    }
+    assert.deepEqual(seen, new Set(ids));
+  }
+  for (const values of targets.values()) assert.deepEqual(values, new Set([7, 8, 9, 10]));
+  assert.deepEqual({...assignment("2026-12-20")}, {id: "ledger-1", par: 8});
+  assert.deepEqual({...assignment("2026-12-24")}, {id: "ledger-2", par: 8});
 });
 
 test("unfinished today preserves yesterday's streak but a missed day breaks it", () => {

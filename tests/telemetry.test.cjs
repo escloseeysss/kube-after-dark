@@ -4,18 +4,19 @@ const {readFileSync} = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const pairs = {};
-const context = vm.createContext({registerPair(pair) { pairs[pair.id] = pair; }});
-for (const name of ["telemetry", "cases/checkout", "cases/worker", "cases/rollout"]) {
+const context = vm.createContext({});
+for (const name of ["game", "cases/checkout", "cases/worker", "cases/rollout", "cases/ledger", "shell", "cluster", "releases", "telemetry", "senior"]) {
   const file = path.join(__dirname, "../docs/assets", name + ".js");
   vm.runInContext(readFileSync(file, "utf8"), context, {filename: file});
 }
 const {telemetryCommand: query, serviceSignal, telemetryGuide} = context;
 const shift = (pair, index, phase = "inspect") => Object.freeze({pair, night: pair.nights[index], index, phase});
-const {checkout, worker, rollout} = pairs;
+const {pairs, SeniorShift} = vm.runInContext("({pairs, SeniorShift})", context);
+const [checkout, worker, rollout, ledger] = pairs;
 
 test("the primary telemetry query and panel agree for every incident and phase", () => {
-  for (const [pair, before, after] of [[checkout, "100%", "0%"], [worker, "840", "12"], [rollout, "0%", "100%"]]) {
+  for (const [pair, before, after] of [[checkout, "100%", "0%"], [worker, "840", "12"],
+    [rollout, "0%", "100%"], [ledger, "100%", "0%"]]) {
     const guide = telemetryGuide(pair);
     for (const language of ["ru", "en"]) assert.match(guide[language], /metrics.*\npromql.*\nloki/);
     for (const index of [0, 1]) {
@@ -54,15 +55,18 @@ test("selectors and aggregations cannot convert supporting metrics or empty resu
   assert.equal(query(rates, "promql max(rates_ready_replicas)").output, "{} 3");
 });
 
-test("only complete equivalent Loki streams count as diagnostic or verification checks", () => {
+test("Loki credits visible evidence while excluding unrelated and empty matches", () => {
   for (const index of [0, 1]) {
     const shop = shift(checkout, index);
     const startup = query(shop, 'loki {app="checkout"}');
     assert.equal(startup.check, 3);
     assert.match(startup.output, index ? /:8080/ : /:8081/);
     const partial = query(shop, 'loki {app="checkout", namespace="shop"} |= "listening"');
-    assert.equal(partial.check, undefined);
+    assert.equal(partial.check, 3);
     assert.equal(partial.output.split("\n").length, 1);
+    for (const filter of ["GET /ready", "connected", "missing"]) {
+      assert.equal(query(shop, 'loki {app="checkout"} |= "' + filter + '"').check, undefined);
+    }
     assert.match(query(shop, 'loki {app="gateway"}').output, /503/);
     const gateway = query(shift(checkout, index, "verify"), 'loki {app="gateway"} |= "201"');
     assert.equal(gateway.output, shop.night.recovered);
@@ -70,12 +74,52 @@ test("only complete equivalent Loki streams count as diagnostic or verification 
     const previous = query(shift(worker, index), 'loki {app="worker"}');
     assert.equal(previous.output, worker.nights[index].outputs[3]);
     assert.equal(previous.check, 3);
+    const jobs = shift(worker, index);
+    for (const filter of index ? ["GET /live", "SIGTERM"] : ["batch size", "rss=500MiB"]) {
+      const match = query(jobs, 'loki {app="worker"} |= "' + filter + '"');
+      assert.equal(match.check, 3);
+      assert.ok(match.output.includes(filter));
+      assert.doesNotMatch(match.output, /\n/);
+    }
+    const unrelated = index ? "loaded 10" : "connected";
+    assert.equal(query(jobs, 'loki {app="worker"} |= "' + unrelated + '"').check, undefined);
     const healthy = query(shift(worker, index, "verify"), 'loki {app="worker"}');
     assert.match(healthy.output, /invoice processed/);
     assert.equal(healthy.check, undefined);
     assert.match(query(shift(worker, index, "verify"), 'loki {app="rabbit"}').output, /ready=12/);
     assert.match(query(shift(rollout, index), 'loki {app="rates"}').output, /version=v1 price=stale/);
     assert.match(query(shift(rollout, index, "done"), 'loki {app="rates"}').output, /version=v2 price=fresh/);
+  }
+});
+
+test("Senior replays filtered clues and proofs exactly once, including existing full-stream saves", () => {
+  for (const filter of ["", ' |= "HTTP listening"']) {
+    const run = new SeniorShift(checkout, 1);
+    const clue = 'loki {app="checkout"}' + filter;
+    const service = "k describe svc checkout";
+    const change = "helm upgrade checkout ./chart --reuse-values --set service.targetPort=8080";
+    const gateway = 'loki {app="gateway"} |= "201"';
+    for (const cmd of [service, 'loki {app="checkout"} |= "ready"', 'loki {app="checkout"} |= "absent"']) {
+      assert.ok(run.execute(cmd));
+    }
+    assert.equal(run.clues, 1);
+    for (const cmd of [clue, clue, "k logs deploy/checkout --tail=3"]) assert.ok(run.execute(cmd));
+    assert.equal(run.clues, 2);
+    assert.deepEqual([...run.milestones], [service, clue]);
+    assert.ok(run.execute(change));
+    assert.ok(run.execute('loki {app="gateway"} |= "503"'));
+    assert.ok(run.execute(clue));
+    assert.equal(run.proofs.length, 0);
+    assert.ok(run.execute(gateway));
+    assert.ok(run.execute(gateway));
+    assert.equal(run.phase, "verify");
+    assert.ok(run.execute("metrics"));
+    const restored = context.readSenior(checkout, 1, JSON.parse(JSON.stringify(run)), 100);
+    assert.equal(restored.phase, "done");
+    assert.deepEqual([...restored.milestones], [service, clue, change, gateway, "metrics"]);
+    assert.equal(restored.commands.get(3), clue);
+    assert.equal(restored.read(clue, false).output.split("\n").length, filter ? 1 : 4);
+    assert.equal(restored.proofs[0].output, checkout.nights[1].recovered);
   }
 });
 
@@ -91,9 +135,9 @@ test("commands are bounded and literal, with no extra operations or cross-namesp
 
 const {monitorSnapshot, querySeries} = context;
 
-test("all six dashboards match the recorded alert, chart rollouts and CLI throughout recovery", () => {
+test("all eight dashboards match the recorded alert, chart rollouts and CLI throughout recovery", () => {
   for (const [pair, deployTime, settleTime, signalPanel] of [
-    [checkout, 133, 138, 0], [worker, 216, 227, 0], [rollout, 280, 296, 2]
+    [checkout, 133, 138, 0], [worker, 216, 227, 0], [rollout, 280, 296, 2], [ledger, 323, 330, 0]
   ]) {
     for (const index of [0, 1]) {
       const incident = shift(pair, index);
@@ -135,7 +179,8 @@ test("all six dashboards match the recorded alert, chart rollouts and CLI throug
 
 test("paired nights show the same customer alert but distinct infrastructure signals", () => {
   for (const [pair, expr] of [[checkout, 'checkout_backends{kind="endpoint"}'],
-    [worker, 'worker_memory_mib{kind="usage"}'], [rollout, 'rates_cpu_cores{kind="quota"}']]) {
+    [worker, 'worker_memory_mib{kind="usage"}'], [rollout, 'rates_cpu_cores{kind="quota"}'],
+    [ledger, "ledger_dns_nxdomain_1m"], [ledger, "ledger_tcp_timeouts_1m"]]) {
     const [a, b] = [0, 1].map(index => monitorSnapshot(shift(pair, index)));
     assert.deepEqual(a.series[0].values, b.series[0].values);
     assert.notDeepEqual(querySeries(a, expr).rows[0].values, querySeries(b, expr).rows[0].values);
@@ -146,6 +191,53 @@ test("paired nights show the same customer alert but distinct infrastructure sig
     const total = success.values[i] + failure.values[i];
     assert.equal(pct, failure.values[i] / total * 100);
   });
+});
+
+test("Ledger connection failures agree with the transaction count, DNS answers and TCP timeouts", () => {
+  for (const index of [0, 1]) {
+    const run = shift(ledger, index, "verify");
+    const snap = monitorSnapshot(run);
+    const values = expr => querySeries(snap, expr).rows[0].values;
+    const pct = values("ledger_db_errors_percent");
+    const committed = values('ledger_transactions_1m{kind="committed"}');
+    const failed = values('ledger_transactions_1m{kind="failed"}');
+    const dns = values("ledger_dns_nxdomain_1m");
+    const tcp = values("ledger_tcp_timeouts_1m");
+    for (const [i, errors] of pct.entries()) {
+      assert.ok(failed[i] + committed[i] > 0);
+      assert.equal(100 * failed[i] / (committed[i] + failed[i]), errors);
+      assert.equal(dns[i], index === 0 ? failed[i] : 0);
+      assert.equal(tcp[i], index === 1 ? failed[i] : 0);
+    }
+    assert.equal(pct[snap.deploy - 1], 0);
+    assert.equal(pct[snap.alert], 100);
+    assert.equal(committed[snap.alert], 0);
+    assert.equal(committed.at(-1), 100);
+    assert.match(serviceSignal(run).detail.en, /100\/min/);
+    for (const name of ["ledger_dns_nxdomain_1m", "ledger_tcp_timeouts_1m", "ledger_transactions_1m"]) {
+      assert.equal(query(run, "promql " + name).signal, undefined);
+    }
+    assert.equal(query(run, 'promql ledger_db_errors_percent{app="ledger",namespace="payments"}').signal, true);
+  }
+});
+
+test("Loki filters reveal only the current Ledger failure and never credit healthy database logs", () => {
+  for (const [index, filter, absent] of [[0, "NXDOMAIN", "i/o timeout"], [1, "i/o timeout", "NXDOMAIN"]]) {
+    const run = shift(ledger, index);
+    const logs = 'loki {app="ledger",namespace="payments"}';
+    const clue = query(run, logs + ' |= "' + filter + '"');
+    assert.equal(clue.check, 3);
+    assert.equal(clue.output, run.night.outputs[3].split("\n").filter(line => line.includes(filter)).join("\n"));
+    if (index === 0) assert.equal(query(run, logs + ' |= "PGHOST"').check, 3);
+    assert.equal(query(run, logs + ' |= "listening"').check, undefined);
+    assert.equal(query(run, logs + ' |= "' + absent + '"').output, "(no matching lines)");
+    assert.equal(query(run, 'loki {app="postgres"}').check, undefined);
+    assert.equal(query(run, 'loki {app="ledger",namespace="shop"}'), null);
+    const fixed = query(shift(ledger, index, "verify"), logs);
+    assert.equal(fixed.check, undefined);
+    assert.match(fixed.output, /transaction committed/);
+    assert.doesNotMatch(fixed.output, /NXDOMAIN|timeout/);
+  }
 });
 
 test("PromQL groups series in either order and evaluates windows with an open left edge", () => {

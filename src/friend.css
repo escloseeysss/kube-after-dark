@@ -1,0 +1,198 @@
+@layer friend {
+  .friend :is(.hint, .daily-clock, .daily-stats, .replay-note, [data-text=dayRestored]),
+  body:not(.friend) #friend-verdict, #friend-board[hidden], .invite-link[hidden] { display: none }
+  .friend .day-foot { grid-template-columns: 1fr }
+  .friend .brief { padding-block: clamp(2rem,6svh,5rem) }
+  html[lang=en] .friend #title { font-size: clamp(2.5rem,4.85vw,5.5rem) }
+  .invite-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    gap: .45em;
+    font-weight: 600;
+    color: #d4d4d8;
+    white-space: nowrap;
+  }
+  #friend-invite { margin-top: .5rem; font-size: clamp(.86rem,1.08vw,1.14rem) }
+  #friend-invite svg { color: var(--muted) }
+  .pm-foot { flex-wrap: wrap }
+  .pm-foot .invite-link { margin-inline-start: auto }
+  .day-tools, .result-tools { flex-wrap: wrap; gap: .4rem 1rem }
+  #daily .day-tools #daily-card { width: auto; gap: .75em }
+  #friend-strip:not([hidden]) {
+    display: grid;
+    grid-template-columns: var(--rail) 1fr;
+    position: relative;
+  }
+  #friend-strip::after, #friend-strip .junctions { top: 0 }
+  #friend-edit, .duel-track { padding-inline: var(--pad) }
+  #friend-edit {
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: .2rem;
+    border-right: var(--line);
+    font-size: clamp(1.2rem,1.74vw,2rem);
+    letter-spacing: -.04em;
+    font-weight: 600;
+  }
+  #friend-edit .micro, #friend-edit span[aria-hidden], .duel-track .micro { color: var(--muted) }
+  #friend-edit span[aria-hidden] { font-size: .8em; margin-left: .4em }
+  #friend-edit:focus-visible { outline-offset: -4px }
+  .duel-track {
+    display: grid;
+    grid-template-columns: auto minmax(0,1fr) auto;
+    align-items: center;
+    gap: 1.5rem;
+  }
+  .duel-track > :not(.duel-meter) { display: grid; gap: .45rem }
+  .duel-track > div:last-child { text-align: right }
+  .duel-track strong { font-size: clamp(1.65rem,2.25vw,2.75rem); letter-spacing: -.06em; line-height: 1 }
+  .duel-meter { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1.1rem }
+  .duel-meter b { font-size: .8rem; font-weight: 400; letter-spacing: .08em; color: #c4c4cc }
+  .duel-meter span {
+    position: relative;
+    mask: repeating-linear-gradient(90deg,black 0 3px,transparent 3px 7px);
+    height: 1.2rem;
+    transform: skewX(-17deg);
+    background: #363639;
+  }
+  .duel-meter span::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--color-signal);
+    transform-origin: left;
+    transform: scaleX(var(--spent));
+  }
+  .duel-meter span:last-child::after { transform: none; background: #8f8f9a }
+  #friend-board { border-right: var(--line); min-width: 0 }
+  #friend-board > div { display: flex; align-items: center; justify-content: space-between; gap: .65rem; color: #afafb9 }
+  #friend-board .duel-metrics { border-top: var(--line); padding-top: .65rem; font-size: var(--day-note) }
+  .duel-metrics strong { font-size: clamp(1.45rem,2.4vw,2.6rem); font-weight: 500; letter-spacing: -.06em; line-height: 1; color: var(--color-paper) }
+  #friend-again { align-self: start; min-height: 44px; font-size: var(--day-note) }
+  body:has(#friend-setup[open]) { overflow: hidden }
+  #friend-setup {
+    --gutter: clamp(1.15rem,4vw,2rem);
+    width: min(37rem,94vw);
+    max-width: none;
+    max-height: 94dvh;
+    overscroll-behavior: contain;
+    border: 1px solid #ffffff30;
+  }
+  #friend-setup::backdrop { background: rgba(0,0,0,.78); backdrop-filter: blur(4px) }
+  #friend-setup > :is(header,footer), .invite-fields, .invite-content, .invite-scene { padding-inline: var(--gutter) }
+  #friend-setup > :is(header,footer), .invite-url { display: flex; justify-content: space-between; align-items: center; gap: .65rem }
+  #friend-setup > header { padding-block: .28rem; border-bottom: var(--line); color: #b6b6bf }
+  #friend-close { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -.7rem }
+  .invite-scene {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: grid;
+    gap: .6rem;
+    padding-block: clamp(1.65rem,4.5svh,2.85rem);
+    border-bottom: var(--line);
+  }
+  .invite-scene img {
+    position: absolute;
+    width: 62%;
+    height: 135%;
+    top: -12%;
+    right: -8%;
+    object-fit: cover;
+    mask-image: linear-gradient(90deg,transparent, #000b 57%,black);
+    z-index: -1;
+  }
+  #friend-caption { display: flex; gap: .7rem; align-items: center; color: #c5c5cb }
+  #friend-caption::before { content: ""; width: 7px; height: 7px; background: var(--color-signal) }
+  #friend-title { font-size: clamp(1.8rem,6.4vw,2.8rem); letter-spacing: -.055em; line-height: 1; font-weight: 650 }
+  .invite-fields { display: grid; grid-template-columns: minmax(0,1fr) 34%; border-bottom: var(--line); gap: 1.2rem }
+  .invite-fields > * { display: grid; gap: .4rem; padding-block: 1.1rem }
+  .invite-fields > label { padding-right: 1.2rem; border-right: var(--line); min-width: 0 }
+  .invite-fields .micro, #friend-scope { color: var(--muted) }
+  #friend-case { width: 100%; min-width: 0; cursor: pointer; background: var(--color-ink); font-size: 1.11rem; font-weight: 500 }
+  .invite-target > div { display: flex; align-items: center; justify-content: space-between; margin-inline: -.5rem }
+  .invite-target button { min-height: 44px; min-width: 44px; font-size: 1.2rem }
+  .invite-target button:disabled { color: #55555e; cursor: default }
+  .invite-target output { font-size: 1.25rem }
+  .invite-content { padding-block: 1.2rem; font-size: .94rem; color: #bdbdc5; line-height: 1.55 }
+  #friend-use-score:not([hidden]) { display: flex; align-items: center; gap: .75rem; min-height: 44px; text-align: left; color: var(--color-paper); font-weight: 600; margin: -.4rem 0 .4rem }
+  #friend-use-score i { width: 15px; height: 15px; flex: none; border: 1px solid #81818b }
+  #friend-use-score[aria-pressed=true] i { border-color: var(--color-signal); background: var(--color-signal); box-shadow: inset 0 0 0 3px var(--color-ink) }
+  .invite-url { border: 1px solid #ffffff24; padding: .35rem .86rem; margin-top: 1rem; background: #ffffff05 }
+  #friend-url { min-width: 0; flex: 1; height: 36px; font-size: .8rem; color: var(--color-paper); text-overflow: ellipsis }
+  #friend-url:focus { outline: none }
+  .invite-url:focus-within { border-color: var(--color-paper) }
+  #friend-status { margin-top: .65rem; font-size: .8rem; color: var(--muted) }
+  #friend-setup footer { padding-block: 1.25rem; border-top: var(--line) }
+  #friend-play { font-size: .94rem; min-height: 44px }
+  #friend-copy { display: inline-flex; align-items: center; justify-content: space-between; gap: .7rem; width: auto; min-height: 3.35rem; color: var(--color-ink); background: var(--color-signal); font-weight: 700; font-size: 1rem }
+  @media (hover:hover) {
+    .invite-link:hover, #friend-invite:hover svg, #friend-edit:hover span[aria-hidden], #friend-close:hover,
+    #friend-play:hover, #friend-again:hover, .invite-target button:enabled:hover { color: var(--color-signal) }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    #friend-setup[open], #friend-strip:not([hidden]), #friend-board:not([hidden]) { animation: settle .28s var(--settle) backwards }
+    .duel-meter span::after { transition: transform .32s var(--settle) }
+    .invite-link, .invite-target button, #friend-invite svg, #friend-edit span[aria-hidden] { transition: color .18s }
+  }
+  @media (min-width: 53.01rem) and (max-width: 70rem) {
+    .mode-switch svg { display: none }
+    .mode-switch { font-size: .71rem }
+    .day-tools { row-gap: .5rem }
+  }
+  @media (max-width: 53rem) {
+    #daily .day-tools { flex-wrap: wrap }
+    .friend .frame { grid-template-rows: 4.4rem 1fr 5.5rem }
+    #friend-board { padding-inline: 1rem }
+    #friend-edit .micro { font-size: .61rem }
+    .friend .brief { padding-block: 2rem }
+    html[lang=en] .friend #title { font-size: clamp(2.3rem,7.2vw,3.9rem) }
+  }
+  @media (max-width: 39.99rem) {
+    .friend .frame { grid-template-rows: 3.8rem 1fr 4.7rem }
+    .friend .brief { padding-block: 1.65rem }
+    html[lang=en] .friend #title { font-size: 9.15vw }
+    .friend .launch { gap: .7rem; justify-content: space-between }
+    #friend-invite { margin-top: 0; font-size: .83rem; text-align: left; white-space: normal; line-height: 1.25 }
+    #friend-invite svg { flex-shrink: 0 }
+    .friend .brief #start { width: 56%; min-width: 0; padding-inline: .9rem }
+    #friend-strip:not([hidden]) { grid-template-columns: 40% 1fr }
+    #friend-edit { padding-inline: .9rem .3rem; font-size: 1rem }
+    #friend-edit .micro { font-size: .54rem; letter-spacing: .02em }
+    .duel-track { gap: .65rem; padding-inline: 1rem }
+    .duel-track .micro { font-size: .58rem }
+    .duel-track strong { font-size: 1.33rem }
+    .duel-track > :not(.duel-meter) { gap: .18rem }
+    .duel-meter { gap: .35rem }
+    .duel-meter b { font-size: .63rem }
+    .duel-meter span { height: .8rem; mask-size: auto }
+    #friend-board { border-right: 0; border-bottom: var(--line) }
+    #daily .day-tools, .result-tools { gap: 0 .75rem }
+    #daily .day-tools #daily-card { min-height: 44px; padding-inline: .85rem }
+    .result-tools .invite-link { order: 2 }
+    .pm-foot .invite-link { margin-inline-start: 0 }
+  }
+  @media (max-width: 32rem) {
+    .invite-fields { grid-template-columns: 1fr; gap: 0 }
+    .invite-fields > label { border-right: none; padding: .9rem 0 .4rem }
+    #friend-case { min-height: 44px; font-size: 1rem }
+    .invite-target { grid-template-columns: auto minmax(7.5rem,48%); justify-content: space-between; align-items: center; padding-block: .35rem; border-top: var(--line) }
+    .invite-content { padding-block: .95rem; font-size: .86rem }
+    #friend-setup footer { flex-direction: column-reverse; padding-block: .95rem .35rem; gap: .2rem }
+    #friend-setup footer button { width: 100% }
+    #friend-setup .micro { font-size: .62rem }
+    #friend-setup .invite-scene { padding-block: 1.5rem }
+    #friend-status { font-size: .74rem }
+    #daily .day-tools #daily-card { width: 100%; margin-top: .25rem }
+  }
+  @media (max-width: 23.7rem) {
+    .friend .brief #start, #friend-invite { font-size: .78rem }
+    .friend .brief #start { padding-inline: .66rem }
+    .duel-track { padding-inline: .65rem }
+    #friend-edit { padding-left: .65rem }
+    #friend-edit .micro { font-size: .51rem }
+  }
+}

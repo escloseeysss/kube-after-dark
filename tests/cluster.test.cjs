@@ -6,16 +6,16 @@ const vm = require("node:vm");
 
 const pairs = {};
 const context = vm.createContext({registerPair(pair) { pairs[pair.id] = pair; }});
-for (const file of ["shell", "telemetry", "cluster", "cases/checkout", "cases/worker", "cases/rollout"]) {
+for (const file of ["shell", "telemetry", "cluster", "cases/checkout", "cases/worker", "cases/rollout", "cases/ledger"]) {
   vm.runInContext(readFileSync(path.join(__dirname, "../docs/assets", file + ".js"), "utf8"), context);
 }
-const {checkout, worker, rollout} = pairs;
+const {checkout, worker, rollout, ledger} = pairs;
 const command = (pair, index, phase = "inspect") => {
   const shift = Object.freeze({pair, index, night: pair.nights[index], phase});
   return raw => context.clusterCommand(shift, raw);
 };
 
-test("Senior reads preserve every recorded diagnostic and recovery command across all six nights", () => {
+test("Senior reads preserve every recorded diagnostic and recovery command across all nights", () => {
   for (const pair of Object.values(pairs)) {
     const guide = context.clusterGuide(pair);
     for (const lang of ["ru", "en"]) assert.ok(guide[lang].includes(pair.namespace));
@@ -28,7 +28,8 @@ test("Senior reads preserve every recorded diagnostic and recovery command acros
         assert.equal(result.output, night.outputs[i], cmd);
       }
       const {cmd} = pair.commands[night.verify];
-      const result = verify("kubectl " + cmd + " --namespace=" + pair.namespace);
+      const scoped = " --namespace=" + pair.namespace;
+      const result = verify(cmd.includes(" -- ") ? "kubectl" + scoped + " " + cmd : "kubectl " + cmd + scoped);
       assert.equal(result.check, night.verify, cmd);
       assert.equal(result.output, night.recovered, cmd);
     }
@@ -42,7 +43,11 @@ test("namespace inventories work with shortcuts, placement columns and label fil
       for (const cmd of ["k get po -o wide", "get deployments", "get service", "get rs", "get node"]) {
         assert.match(inspect(cmd).output, /^NAME /, cmd);
       }
-      assert.match(inspect("k get po --output=wide").output, /IP +NODE/);
+      const wide = inspect("k get po --output=wide");
+      assert.equal(wide.check, undefined);
+      assert.match(wide.output, /AGE +IP +NODE/);
+      assert.equal(inspect("kubectl get -o wide pods").output, wide.output);
+      assert.ok(wide.output.split("\n").slice(1).every(line => / +(?:10\.2\.\d+\.\d+|<none>) +/.test(line)));
     }
   }
   const checkoutLabels = command(checkout, 0)("k get po -l app=checkout -o wide --show-labels");
@@ -83,7 +88,10 @@ test("both worker pods and deployment logs allow investigation without guessing 
     const previous = inspect("k logs deploy/worker --previous");
     assert.equal(previous.check, 3);
     assert.match(previous.output, index ? /SIGTERM/ : /rss=500MiB/);
-    assert.equal(inspect("k logs deployment/worker -p --tail=1").check, undefined);
+    const last = inspect("k logs deployment/worker -p --tail=1");
+    assert.equal(last.check, 3);
+    assert.equal(last.output, previous.output.split("\n").at(-1));
+    assert.equal(inspect("k logs deployment/worker -p --tail=0").check, undefined);
     assert.equal(inspect("k logs deploy/worker").check, undefined);
     assert.equal(inspect("k events").check, 4);
     assert.equal(inspect("k get events").check, 4);
@@ -127,6 +135,65 @@ test("rates exposes admission and scheduling separately and verifies a fully rol
     assert.match(verify("get nodes").output, /worker-d/);
     assert.doesNotMatch(verify("get po -o wide").output, /6866964589|Pending/);
     assert.doesNotMatch(verify("describe deployment rates").output, /ProgressDeadlineExceeded/);
+  }
+});
+
+test("ledger distinguishes a bad hostname from a healthy DNS resolver", () => {
+  const read = command(ledger, 0);
+  assert.match(read("k get svc").output, /postgres +ClusterIP +10\.96\.14\.64 +5432\/TCP/);
+  for (const cmd of ["get svc postgres", "get svc/postgres --output=yaml", "describe services postgres", "get ep postgres"]) {
+    assert.equal(read(cmd).check, 1, cmd);
+  }
+  for (const cmd of ["logs deploy/ledger --tail=1", "get deploy/ledger -o yaml",
+    "describe deployment ledger", "k exec deploy/ledger -- printenv PGHOST"]) {
+    assert.equal(read(cmd).check, 3, cmd);
+    assert.match(read(cmd).output, /\bpostgre\b/, cmd);
+  }
+  assert.match(read("k exec deploy/ledger -- nslookup postgre").output, /NXDOMAIN/);
+  assert.match(read("k exec deploy/ledger -- nslookup postgres").output, /10\.96\.14\.64/);
+  assert.doesNotMatch(read("k get events").output, /PolicyUpdated/);
+  assert.match(read("k describe netpol ledger-egress").output, /5432\/TCP/);
+  assert.equal(read("k get svc ledger").check, undefined);
+});
+
+test("ledger shows the egress change and a timed-out connection after a successful lookup", () => {
+  const read = command(ledger, 1);
+  assert.equal(read("k exec deploy/ledger -- printenv PGHOST").output, "postgres");
+  assert.match(read("k exec deployment/ledger -- nslookup postgres").output, /10\.96\.14\.64/);
+  const logs = read("logs deploy/ledger --tail=1");
+  assert.equal(logs.check, 3);
+  assert.match(logs.output, /10\.96\.14\.64:5432: i\/o timeout/);
+  assert.equal(read("k get netpol").check, undefined);
+  assert.match(read("k get events --sort-by=.lastTimestamp").output, /PolicyUpdated +NetworkPolicy\/ledger-egress/);
+  assert.equal(read("describe networkpolicy/ledger-egress").check, 2);
+  for (const cmd of ["k get networkpolicies -o yaml", "k get netpol/ledger-egress --output=yaml"]) {
+    const policy = read(cmd);
+    assert.equal(policy.check, 2);
+    assert.match(policy.output, /app: ledger[\s\S]+kube-dns[\s\S]+port: 53[\s\S]+app: postgres[\s\S]+port: 6432/);
+  }
+});
+
+test("only the recorded PostgreSQL probe checks recovery from the ledger pods", () => {
+  for (const index of [0, 1]) {
+    const read = command(ledger, index, "verify");
+    const probe = "k exec deploy/ledger -- pg_isready";
+    assert.match(command(ledger, index)(probe).output, /no response/);
+    assert.equal(read(probe).check, 4);
+    assert.equal(read(probe).output, "postgres:5432 - accepting connections");
+    assert.equal(read("k exec deploy/ledger -- printenv PGHOST").output, "postgres");
+    assert.match(read("logs deploy/ledger --tail=1").output, /transaction committed/);
+    assert.match(read("k get networkpolicy ledger-egress -o yaml").output, /port: 5432/);
+    assert.match(read("k get pods -o wide").output, /postgres-0 +1\/1 +Running +0 +19d +10\.2\.4\.10/);
+    assert.match(read("get rs").output, index ? /ledger-67c957b69b/ : /ledger-7fcd795bfc/);
+    assert.doesNotMatch(read("get rs").output, /postgres/);
+    for (const cmd of ["get pods", "get po -o wide", "get deploy", "rollout status deploy/ledger", "get ep",
+      "logs postgres-0", "get svc", "exec deploy/ledger -- nslookup postgres", "describe netpol ledger-egress"]) {
+      assert.equal(read(cmd).check, undefined, cmd);
+    }
+    for (const cmd of [probe + " -h postgres", probe + " -n payments", "exec deploy/ledger -- bash", "exec deploy/ledger -- id",
+      "exec deploy/ledger -- nslookup example.org", "exec deploy/ledger -- printenv", "exec deploy/ledger -- pg_isready; id",
+      "exec deploy/ledger -- pg_isready -h postgre", "exec deploy/ledger -- pg_isready && echo", "exec deploy/postgres -- pg_isready",
+      "k -n jobs exec deploy/ledger -- pg_isready", "get netpol other -o yaml"]) assert.equal(read(cmd), null, cmd);
   }
 });
 

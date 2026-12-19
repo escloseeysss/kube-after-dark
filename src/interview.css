@@ -1,0 +1,304 @@
+@layer interview {
+  .interview :is(.hint, .shift-link, .navbar .jump-link, .navbar .monitor-link, .hud, .marker, #pm-results),
+  .interview:not([data-interview-view=top]) #top,
+  .interview:not([data-interview-view=terminal]) #terminal,
+  #interview[hidden], #interview [hidden], #interview-strip[hidden], #interview-face[hidden] { display: none }
+  .interview .brief { padding-block: clamp(2rem,6svh,5rem) }
+  .interview #title { font-size: clamp(2.35rem,4.7vw,5.15rem) }
+  .interview .terrain { opacity: .52; pointer-events: none; top: 66% }
+  #interview-rules, #iv-end, #interview-stop {
+    min-height: 44px;
+    color: #b6b6bf;
+    font-size: clamp(.82rem,1vw,1.1rem);
+    font-weight: 500;
+  }
+  #interview-rules { margin-top: .4rem }
+  #interview-rules span + span { margin-left: .5em }
+  #interview-rules:hover, #iv-end:hover, #interview-stop:hover, #interview a:not(.wordmark):hover { color: var(--color-paper) }
+  #interview-face { position: absolute; inset: 0; z-index: 1; pointer-events: none }
+  .iv-status, .iv-caption {
+    position: absolute;
+    inset-inline: var(--inset);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--muted);
+  }
+  .iv-status { top: var(--inset) }
+  #iv-state { display: inline-flex; gap: .85em; align-items: center; color: #d4d4da }
+  #iv-state::before, .iv-running::before {
+    content: "";
+    width: .62em;
+    height: .62em;
+    background: var(--color-signal);
+    display: inline-block;
+  }
+  .iv-caption { bottom: var(--inset) }
+  .iv-instrument {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    height: 86%;
+    max-width: 80%;
+    aspect-ratio: 1;
+    container-type: inline-size;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .iv-dial { position: absolute; width: 100%; height: auto; overflow: visible }
+  .iv-instrument .iv-time {
+    position: relative;
+    font: 500 18.25cqw/.9 var(--font-display);
+    letter-spacing: -.075em;
+    font-variant-numeric: tabular-nums;
+    padding-right: .075em;
+    background: var(--color-ink);
+  }
+  #iv-clock-label, .iv-wave { position: absolute; left: 50%; translate: -50% -50% }
+  #iv-clock-label { top: calc(50% - 15.4cqw); color: #c1c1c9; letter-spacing: .15em; white-space: nowrap }
+  .iv-wave { top: calc(50% + 16cqw); display: flex; gap: .63cqw; align-items: center; height: 5cqw }
+  .iv-wave i { width: max(1px,.34cqw); background: #a1a1aa }
+  .iv-wave i:nth-child(n+11):nth-child(-n+17) { background: var(--color-signal) }
+  #interview-strip { display: grid; grid-template-columns: var(--rail) 1fr }
+  #interview-strip::after { top: 0 }
+  #interview-strip .junctions { top: .5px }
+  .iv-cut, .iv-weight, .iv-weight div { display: flex; align-items: center; justify-content: space-between }
+  .iv-cut, .iv-weight { padding-inline: var(--pad) }
+  .iv-cut { border-right: var(--line); color: var(--muted) }
+  .iv-cut strong { font-size: clamp(1.65rem,2.2vw,2.8rem); font-weight: 600; color: var(--color-paper); letter-spacing: -.06em }
+  .iv-cut small, .iv-weight strong { font: 400 clamp(.78rem,1vw,1.08rem)/1.2 var(--font-mono); letter-spacing: 0; color: var(--muted) }
+  .iv-weight { gap: clamp(.85rem,2.4vw,3rem) }
+  .iv-weight div { flex: 3 1 0; gap: 1em; font-size: clamp(.95rem,1.18vw,1.21rem); font-weight: 600 }
+  .iv-weight div:last-child { flex: 2 1 0 }
+  .iv-weight div::after { content: ""; flex: 1; border-bottom: 1px dashed #ffffff35 }
+  .iv-weight strong { order: 1; color: #d4d4da }
+
+  .iv-running {
+    display: inline-flex;
+    align-items: center;
+    gap: .6em;
+    font: 400 clamp(.86rem,1.12vw,1.15rem)/1.2 var(--font-mono);
+    color: var(--color-paper);
+  }
+  .iv-running::before { width: .45em; height: .45em }
+  #interview-timer { margin-left: .75em; padding-left: 1.25em; border-left: 1px solid #ffffff29 }
+  .iv-urgent .iv-time { color: var(--color-signal) }
+  #iv-monitor {
+    position: sticky;
+    z-index: 5;
+    top: 0;
+    display: flex;
+    padding: .75rem var(--gut);
+    justify-content: space-between;
+    align-items: center;
+    border-top: var(--line);
+    background: var(--color-ink);
+    font-size: .9rem;
+    color: var(--muted);
+  }
+  #interview {
+    --gutter: clamp(1.4rem,3.25vw,4.5rem);
+    width: min(91.6%,112rem);
+    min-height: 100svh;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    border-inline: var(--line);
+    outline: none;
+  }
+  #interview :focus-visible { outline-offset: 2px }
+  .iv-head { display: flex; align-items: center; min-height: clamp(4.5rem,10svh,6rem); padding-inline: var(--gutter); gap: 2.4rem }
+  .iv-head .wordmark { margin-right: auto }
+  .iv-head::after { bottom: 0 }
+  .iv-head .junctions { bottom: .5px }
+  .iv-body { display: grid; grid-template-columns: var(--rail) minmax(0,1fr) }
+  .iv-rail, #interview-round, #interview-result { padding: clamp(2.4rem,6.5svh,6rem) var(--gutter); min-width: 0 }
+  .iv-rail { border-right: var(--line); display: flex; flex-direction: column; align-items: start }
+  #iv-kicker, .iv-question-meta { color: var(--muted) }
+  #iv-kicker::before { content: "///"; color: var(--color-signal); margin-right: .85rem }
+  #iv-heading {
+    font-weight: 700;
+    font-size: clamp(2.1rem,3.7vw,4.85rem);
+    line-height: 1;
+    letter-spacing: -.055em;
+    margin: 1.25rem 0 2.5rem;
+    text-wrap: balance;
+  }
+  #iv-art {
+    width: calc(100% + 2 * var(--gutter));
+    margin-left: calc(-1 * var(--gutter));
+    height: clamp(11rem,17vw,21rem);
+    overflow: hidden;
+    border-block: var(--line);
+  }
+  #iv-ridge { position: absolute; width: 100%; bottom: -10%; opacity: .88; mix-blend-mode: lighten }
+  #iv-ticket { position: absolute; top: 1.15rem; left: var(--gutter); color: #c3c3cc }
+  #iv-incident { font-size: clamp(1rem,1.36vw,1.42rem); font-weight: 600; line-height: 1.35; margin-top: 1.5rem; letter-spacing: -.025em }
+  #iv-stats { color: var(--muted); font-size: clamp(.73rem,.9vw,.96rem); margin-top: .58rem }
+  :is(#iv-postmortem, #iv-practice) { margin-top: 1rem; padding-block: .75rem; font-size: .97rem; text-decoration: underline; text-underline-offset: .4em; text-decoration-color: #ffffff52 }
+  #interview-round { display: flex; flex-direction: column; gap: clamp(1rem,3svh,2.75rem) }
+  .iv-question-meta, .iv-next, .iv-result-head, #iv-feedback summary { display: flex; align-items: center; justify-content: space-between }
+  .iv-question-meta span:last-child { color: var(--color-paper) }
+  #interview-question {
+    font-size: clamp(1.46rem,2.38vw,2.85rem);
+    line-height: 1.19;
+    letter-spacing: -.037em;
+    font-weight: 600;
+    text-wrap: pretty;
+    margin-bottom: clamp(1.6rem,5svh,4rem);
+  }
+  #interview-options { border-bottom: var(--line) }
+  .iv-option {
+    display: grid;
+    position: relative;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    cursor: pointer;
+    gap: 1.2rem;
+    padding: clamp(1rem,2.5svh,2rem) 1.25rem;
+    border-top: var(--line);
+    font-size: clamp(.96rem,1.21vw,1.3rem);
+    line-height: 1.48;
+    color: #c1c1c9;
+  }
+  .iv-option .font-mono { font-size: .81em; color: var(--muted) }
+  .iv-option input { order: 1; appearance: none; width: .85em; height: .85em; border: 1px solid #75757f; cursor: pointer }
+  .iv-option input:checked { background: var(--color-signal); border-color: var(--color-signal); box-shadow: inset 0 0 0 2px var(--color-ink) }
+  .iv-option:has(:checked) { color: var(--color-paper); background: #ffffff08; box-shadow: inset 2px 0 var(--color-signal) }
+  .iv-option:has(:checked) .font-mono { color: var(--color-signal) }
+  .iv-option:focus-within { outline: 1px solid #ffffff55 }
+  .iv-option:hover { color: var(--color-paper) }
+  .iv-next { margin-top: auto; gap: .85rem; padding-top: 1.6rem }
+  #interview .iv-next .cta {
+    width: auto;
+    min-width: 15rem;
+    color: var(--color-ink);
+    background: var(--color-signal);
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 1.75rem;
+    justify-content: space-between;
+  }
+  .iv-next .cta span:last-child { font: 400 1.5em/1 var(--font-mono) }
+  #interview #interview-confirm:disabled { background: #232326; color: #a1a1aa; cursor: default }
+  #interview-confirm:disabled::after { display: none }
+
+  #interview-result { display: flex; flex-direction: column; padding-top: clamp(1.6rem,4.4svh,4rem) }
+  .iv-result-head { align-items: baseline; gap: .5rem; color: var(--muted); font-size: clamp(.88rem,1.15vw,1.35rem) }
+  #interview-score { font-size: clamp(4.5rem,7.4vw,9rem); line-height: 1; letter-spacing: -.075em; color: var(--color-paper); margin-right: .1em }
+  #interview-save { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; font-size: .9em }
+  #iv-grades { margin: 1.25rem 0; font-size: clamp(.87rem,1.14vw,1.2rem) }
+  #iv-grades div { display: grid; grid-template-columns: 9em minmax(2rem,1fr) 6em; align-items: center; gap: 1rem; min-height: 2.75em }
+  #iv-grades i { height: .6em; background: #26262b; mask-image: repeating-linear-gradient(90deg,#000 0 calc(5% - 3px),transparent 0 5%) }
+  #iv-grades i::before { content: ""; display: block; height: 100%; transform-origin: left; transform: scaleX(var(--grade)); background: #d4d4da }
+  #iv-grades dd { text-align: right; color: #c3c3cc; font-size: .91em }
+  #iv-recommendation, #iv-feedback p { color: #b6b6bf; font-size: clamp(.92rem,1.09vw,1.2rem); line-height: 1.6; text-wrap: pretty }
+  #iv-feedback { margin-block: 1.25rem .4rem }
+  #iv-feedback details { border-block: var(--line) }
+  #iv-feedback details + details { border-top: none }
+  #iv-feedback summary { cursor: pointer; min-height: 3.1rem; list-style: none; font-size: clamp(.93rem,1.1vw,1.15rem) }
+  #iv-feedback summary::-webkit-details-marker { display: none }
+  #iv-feedback summary::after { content: "+"; font: 400 1.1em var(--font-mono); color: var(--muted) }
+  #iv-feedback [open] summary::after { content: "−"; color: var(--color-signal) }
+  #iv-feedback h3 { font-weight: 600; margin: .45rem 0 .6rem }
+  #iv-feedback p { margin-bottom: .65rem }
+  #iv-feedback p:last-child { margin-bottom: 1.25rem }
+  @media (prefers-reduced-motion:no-preference) {
+    #interview-face:not([hidden]), #interview fieldset, #interview-result { animation: settle .44s var(--settle) }
+    .iv-wave i { animation: interview-wave 2s ease-in-out infinite alternate }
+    .iv-wave i:nth-child(3n) { animation-delay: -.8s }
+    .iv-wave i:nth-child(even) { animation-delay: -1.25s }
+    .iv-option { transition: background-color .16s, color .16s }
+    #iv-grades i::before { animation: interview-grade .62s var(--settle) }
+  }
+  @keyframes interview-wave { from { scale: 1 .45 } to { scale: 1 1 } }
+  @keyframes interview-grade { from { transform: scaleX(0) } }
+}
+
+@layer interview {
+  @media (max-width:67rem) {
+    #interview { width: 94%; --gutter: 1.55rem }
+    .iv-cut { flex-direction: column; align-items: start; justify-content: center }
+    .iv-weight div { gap: .65em }
+  }
+  @media (max-width:53rem) {
+    #interview { width: calc(100% - 2rem); --gutter: 1.3rem }
+    .interview #title { font-size: 6.95vw }
+    .interview .visual { min-height: clamp(18rem,65vw,27rem) }
+    .interview .brief { padding-block: 2rem }
+    .iv-rail, #interview-round, #interview-result { padding-block: 1.65rem }
+    .iv-head { min-height: 4.2rem; gap: 1.5rem }
+    .iv-body { display: flex; flex-direction: column }
+    .iv-rail { border: 0; border-bottom: var(--line); position: relative; isolation: isolate; padding-right: 30% }
+    #iv-heading { margin: .75rem 0 0; font-size: 1.95rem }
+    #iv-art { position: absolute; inset: 0 0 0 auto; height: auto; width: 42%; border: none; z-index: -1; mask-image: linear-gradient(to right, transparent,black 50%) }
+    #iv-ticket { right: var(--gutter); left: auto; top: 1rem; font-size: .6rem }
+    #iv-ridge { height: 85%; bottom: 0 }
+    #iv-incident { margin-top: .7rem; font-size: .95rem }
+    #iv-stats { margin-top: .25rem }
+    :is(#iv-postmortem, #iv-practice) { margin-top: .2rem; margin-bottom: -.65rem }
+    #interview-round, #interview-result { flex: 1 }
+    #interview-question { margin-bottom: 1.5rem }
+    .iv-next { padding-top: .5rem }
+  }
+  @media (max-width:39.99rem) {
+    #interview { width: calc(100% - 1.4rem); --gutter: 1rem }
+    .interview #title { font-size: 9.1vw }
+    .interview .brief #start { width: auto; min-width: 56%; flex: 1; white-space: nowrap; padding-inline: .9rem; font-size: .91rem; gap: .7rem }
+    .interview .launch { justify-content: space-between; gap: .55rem }
+    #interview-rules { margin: 0; min-width: 30%; text-align: center; font-size: .82rem }
+    #interview-rules span + span { margin-left: .2em }
+    .interview .visual { min-height: clamp(17rem,80vw,23rem) }
+    .iv-instrument { height: 90%; max-width: 83% }
+    .iv-caption, .iv-status, #iv-clock-label { font-size: .6rem }
+    #iv-state { word-spacing: -.16em }
+    .iv-cut { padding-inline: 1rem }
+    .iv-cut span { font-size: .54rem; letter-spacing: .02em; white-space: nowrap }
+    .iv-cut strong { font-size: 1.35rem }
+    .iv-cut small { font-size: .68rem }
+    .iv-weight { display: grid; grid-template-columns: 1fr; gap: .37rem; align-content: center; padding-inline: 1rem }
+    .iv-weight div { font-size: .8rem }
+    .iv-weight strong { font-size: .7rem }
+    .interview .console .desk-bar > div:first-child :is(svg, .slash, #console-name) { display: none }
+    #interview-timer { margin-left: .13rem; padding-left: .6rem; font-size: .81rem }
+    #interview-stop { flex: none; font-size: .76rem }
+    .iv-head { min-height: 3.8rem; gap: 1rem }
+    .iv-rail, #interview-round, #interview-result { padding-block: 1.25rem }
+    .iv-rail { padding-right: 1rem }
+    #iv-heading { font-size: clamp(1.4rem,5.8vw,2rem); max-width: 85% }
+    #iv-art { opacity: .47; width: 35% }
+    #iv-ticket { display: none }
+    #iv-incident { margin-top: .56rem; font-size: .84rem; max-width: 88% }
+    #iv-stats { font-size: .66rem }
+    :is(#iv-postmortem, #iv-practice) { font-size: .83rem; padding-top: .45rem }
+    #interview-round { gap: 1rem }
+    #interview-question { font-size: clamp(1.15rem,5.15vw,1.58rem); line-height: 1.22; margin-bottom: 1.1rem }
+    .iv-option { padding: 1rem .68rem; font-size: .9rem; gap: .75rem }
+    .iv-option input { width: .95em; height: .95em }
+    #interview .iv-next { flex-direction: column-reverse; align-items: stretch; gap: .45rem }
+    .iv-next a { align-self: center; padding: .65rem; font-size: .85rem }
+    .iv-result-head { font-size: .87rem }
+    #interview-score { font-size: 3.9rem }
+    #iv-grades { margin-block: 1rem; font-size: .82rem }
+    #iv-grades div { grid-template-columns: 7.3em 1fr 5em; gap: .7rem }
+    #iv-grades i { mask-image: repeating-linear-gradient(90deg,#000 0 calc(10% - 2px),transparent 0 10%) }
+    #iv-feedback summary { font-size: .88rem }
+  }
+  @media (max-width:23.7rem) {
+    #interview { --gutter: .8rem }
+    .interview .brief #start { min-width: 0; flex: 1; font-size: .84rem; padding-inline: .65rem }
+    #interview-rules { min-width: 25%; font-size: .75rem; text-align: center }
+    .iv-head .wordmark img { display: none }
+    .iv-head { gap: .55rem }
+    .iv-head .wordmark { font-size: .83rem }
+    .iv-running { gap: .35rem; font-size: .8rem }
+    .iv-cut, .iv-weight { padding-inline: .75rem }
+    #interview-timer { font-size: .74rem; padding-left: .36rem; margin: 0 }
+    .interview .console-tools { gap: 0 }
+    .interview #active-ns { font-size: .74rem }
+    .interview #commands { font-size: .73rem }
+    #interview-score { font-size: 3.2rem }
+  }
+}

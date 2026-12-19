@@ -1,0 +1,10 @@
+Show HN: Kube After Dark – Debug the same Kubernetes alert twice
+https://escloseeysss.github.io/kube-after-dark/#checkout-1
+
+I wanted to practise the moment when a familiar alert makes you reach for yesterday’s fix. So I built pairs of incidents that start with the same symptom and diverge as you investigate them.
+
+Try the two checkout nights first. If you already use kubectl, switch to Senior. The browser simulates a subset of kubectl, Helm, PromQL and Loki. There’s no cluster behind the terminal. Type help to see what it understands.
+
+I’m interested in where the simulation breaks down. What was the first command you tried that it didn’t understand, and what did you expect to learn from it?
+
+https://github.com/escloseeysss/kube-after-dark

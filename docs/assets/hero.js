@@ -1,9 +1,10 @@
 const $ = selector => document.querySelector(selector);
 const all = selector => document.querySelectorAll(selector);
 
+const ledgerCase = pairs.find(pair => pair.id === "ledger");
 const incidents = [
   {
-    id: "checkout", service: "checkout", ns: "shop", time: "02:17", peak: [551, 101],
+    id: "checkout", tickets: [1, 4], service: "checkout", ns: "shop", time: "02:17", peak: [551, 101],
     metric: "HTTP 503", value: "100%",
     severity: "SEV1", normal: "0%",
     title: {ru: "Ошибка 503 при заказе", en: "Checkout returns 503"},
@@ -14,7 +15,7 @@ const incidents = [
     en: "Every pod is running, but every order returns a 503. Find the cause and get checkout back online."
   },
   {
-    id: "worker", service: "workers", ns: "jobs", time: "03:42", peak: [691, 89],
+    id: "worker", tickets: [2, 5], service: "workers", ns: "jobs", time: "03:42", peak: [691, 89],
     metric: "QUEUE", value: "840",
     severity: "SEV2", normal: "12",
     title: {ru: "Воркеры перезапускаются", en: "Workers keep restarting"},
@@ -25,7 +26,7 @@ const incidents = [
     en: "Both invoice workers keep restarting. The queue has grown to 840 jobs. Find out what stops them."
   },
   {
-    id: "rollout", service: "rates", ns: "billing", time: "04:53", peak: [366, 91],
+    id: "rollout", tickets: [3, 6], service: "rates", ns: "billing", time: "04:53", peak: [366, 91],
     metric: "ROLLOUT", value: "13 min",
     severity: "SEV2", normal: "2m",
     title: {ru: "Обновление rates зависло", en: "Rates rollout stalled"},
@@ -34,10 +35,26 @@ const incidents = [
     samples: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
     ru: "Обновление зависло. Три реплики отдают старые цены уже 13 минут. Что мешает выкатке?",
     en: "The rollout stalled 13 minutes ago. All three replicas still serve stale prices. Find the blocker."
+  },
+  {
+    id: ledgerCase.id, tickets: [7, 8], service: "ledger", ns: ledgerCase.namespace, time: ledgerCase.time, peak: [746, 109],
+    metric: "DB ERR", value: ledgerCase.metric.value, normal: ledgerCase.metric.normal,
+    title: ledgerCase.title, alert: ledgerCase.alert, severity: ledgerCase.severity,
+    measure: ledgerCase.metric.label, samples: ledgerCase.metric.samples,
+    ru: "После релиза все три пода ledger готовы, но ни одна операция не проходит. Найди, где обрывается связь с PostgreSQL.",
+    en: "All three ledger pods are Ready after the release, but every transaction fails. Find where the connection to PostgreSQL breaks."
   }
 ];
 
 const english = {
+  interviewMode: "Interview", stopInterview: "End early", passMark: "Pass mark", newInterview: "New interview",
+  interviewRubric: "Scoring", remainingTime: "Time left", practiceAgain: "Open in Practice",
+  liveTask: "Incident", twoQuestions: "Two questions",
+  friendTitle: "Challenge a Friend", duel: "Duel", friendInvite: "Invite a friend",
+  friendYou: "You", friendPoints: "Points", friendAgain: "Try again", friendReply: "Challenge back",
+  friendLink: "Challenge link", copyInvite: "Copy link", fewer: "Decrease target", more: "Increase target",
+  star: "Star on GitHub", useful: "Was this drill useful?",
+  replayNotice: "Practice only. Your streak stays unchanged.", todayLink: "Play today’s challenge",
   dailySave: "Storage unavailable. Your streak stays in this tab.", dailySeries: "Streak",
   nextDaily: "Next challenge", dayStreak: "Day streak", dailyCommands: "Commands", dailyRules: "Rules",
   dailyTrace: "Investigation steps", dayRestored: "Service restored", dailyCard: "Daily card",
@@ -77,6 +94,11 @@ let night = 1;
 const terrain = $("#terrain");
 const terrainImages = terrain.querySelectorAll("img");
 const links = all("[data-case]");
+for (const [section, id] of [["postmortem", "pm-star"], ["results", "result-star"], ["daily", "daily-star"]]) {
+  const row = $("#star-invite").content.firstElementChild.cloneNode(true);
+  row.querySelector("a").id = id;
+  $("#" + section).append(row);
+}
 const labels = all("[data-label], [data-text]");
 const russian = new Map(Array.from(labels, el => [el, el.getAttribute("aria-label") || el.textContent]));
 
@@ -86,14 +108,17 @@ function coordinates(x, y) {
 }
 
 function ticketFor(index, number) {
-  return "INC-" + String((number - 1) * incidents.length + index + 1).padStart(3, "0");
+  return "INC-" + String(incidents[index].tickets[number - 1]).padStart(3, "0");
 }
 
-function drillURL(scene, number = night) {
+function drillURL(scene = incidents[selected], number = night) {
   const url = new URL("https://escloseeysss.github.io/kube-after-dark/");
   if (language === "ru") url.searchParams.set("lang", "ru");
+  if (friend) return friendURL(friend);
   if (daily) {
     url.searchParams.set("mode", "daily");
+    url.searchParams.set("day", daily.day);
+    url.searchParams.set("v", daily.version);
     return url.href;
   }
   if (senior) url.searchParams.set("mode", "senior");
@@ -198,7 +223,7 @@ function select(index) {
   links.forEach((button, i) => button.setAttribute("aria-pressed", String(i === selected)));
   showTerrain(selected);
   $("#number").textContent = String(selected + 1).padStart(2, "0");
-  $("#summary").textContent = scene[language];
+  $("#summary").textContent = interview ? interviewBrief() : friend ? friendBrief(scene) : scene[language];
   $("#service").textContent = scene.service;
   $("#clock").dateTime = scene.time;
   $("#clock").textContent = scene.time + " UTC";
@@ -219,8 +244,10 @@ function translate(lang) {
     else el.textContent = text;
   });
   all("[data-lang]").forEach(el => el.setAttribute("aria-pressed", String(el.dataset.lang === lang)));
+  const duel = $('[data-mode="friend"]');
+  duel.title = duel.getAttribute("aria-label");
   renderMode();
-  renderDailyMode();
+  renderChallengeMode();
   updateLog();
   select(selected);
 }
