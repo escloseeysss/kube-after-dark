@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0d16">
+  <meta name="description" content="Six Kubernetes incidents in three pairs. Identical alerts, different causes. Diagnose each one in a simulated kubectl terminal and verify your fix.">
+  <meta property="og:title" content="Kube After Dark · Same alert, different cause">
+  <meta property="og:description" content="A Kubernetes night shift in your browser. Can you solve both versions of each page?">
+  <title>Kube After Dark · Kubernetes on call</title>
+  <link rel="icon" href="pager.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="game.js"></script>
+  <script defer src="cases/checkout.js"></script>
+  <script defer src="cases/worker.js"></script>
+  <script defer src="cases/rollout.js"></script>
+  <script defer src="shell.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="pager.svg" width="38" height="38" alt="">Kube After Dark</div>
+    <nav>
+      <button id="picker"></button>
+      <button id="language"></button>
+      <a id="github" target="_blank" rel="noopener noreferrer" href="https://github.com/escloseeysss/kube-after-dark"></a>
+    </nav>
+  </header>
+  <main>
+    <section id="page" aria-labelledby="title"></section>
+    <div class="workspace">
+      <section id="shell" aria-labelledby="context">
+        <div class="toolbar"><div id="context"></div><button id="help"></button></div>
+        <div id="screen" role="log" tabindex="0"></div>
+        <div id="overflow"></div>
+        <div id="tip"></div>
+        <form id="prompt">
+          <span aria-hidden="true">❯</span>
+          <input id="line" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" maxlength="160" placeholder="kubectl …">
+          <button id="run" type="submit"></button>
+        </form>
+      </section>
+      <section id="play" aria-labelledby="stage"></section>
+    </div>
+    <footer><span id="status"></span><div><button id="guide"></button><button id="share"></button></div></footer>
+  </main>
+  <dialog id="dialog" aria-labelledby="modal-title">
+    <div class="dialog-head"><h2 id="modal-title"></h2><button id="close" autofocus></button></div>
+    <div id="content"></div>
+  </dialog>
+  <div id="notice" role="status"></div>
+  <noscript>Enable JavaScript to play this offline simulation.</noscript>
+</body>
+</html>
