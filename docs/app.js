@@ -118,6 +118,8 @@ function renderLog() {
     return `<div class="entry"><code><b>❯</b> <strong>kubectl</strong> ${cmd}</code><pre>${output(result)}</pre></div>`;
   }).join("");
   const area = $("screen");
+  $("prompt").hidden = phase === "done";
+  $("help").hidden = phase === "done";
   area.scrollLeft = 0;
   area.scrollTop = area.scrollHeight;
   $("tip").textContent = log.length === 1 ? t("Run a check from Investigate or type a command. Tab completes it.", "Выбери проверку в панели диагностики или введи команду. Tab дополнит ввод.") : "";
@@ -127,8 +129,6 @@ function renderLog() {
 function updateOverflow() {
   const area = $("screen");
   $("overflow").textContent = area.scrollWidth > area.clientWidth + 2 ? t("↔ Scroll for full output", "↔ Прокрути вывод по горизонтали") : "";
-  $("prompt").hidden = phase === "done";
-  $("help").hidden = phase === "done";
 }
 
 function renderPlay() {
