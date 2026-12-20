@@ -12,8 +12,14 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.4"
+      - run: bun run incidents --check
+      - run: bun test scripts/incidents.test.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: tests
+      - run: python3 scripts/ledger-zip.py --check
       - run: node --test tests/*.test.cjs
       - run: node tests/browser.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

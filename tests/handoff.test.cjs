@@ -8,6 +8,7 @@ const read = file => readFileSync(path.join(__dirname, "..", "docs", file), "utf
 const html = read("index.html");
 const site = "https://escloseeysss.github.io/kube-after-dark/";
 const link = site + "?mode=handoff&v=1&case=checkout-2&notes=01&level=practice&lang=en";
+const shared = link.replace(site, site + "handoff/checkout/");
 
 function load(t, url, saved = {}) {
   const dom = new JSDOM(html, {runScripts: "outside-only", url});
@@ -63,14 +64,14 @@ test("a verified first night sends exactly two preset notes to another engineer"
   assert.ok($("#handoff-copy").disabled);
   $("#handoff-choices [value='1']").click();
   assert.ok($("#handoff-choices [value='2']").disabled);
-  assert.equal($("#handoff-url").value, link);
+  assert.equal($("#handoff-url").value, shared);
   await $("#handoff-copy").onclick();
-  assert.equal($("#handoff-url").selectionEnd, link.length);
+  assert.equal($("#handoff-url").selectionEnd, shared.length);
   $("#handoff-choices [value='0']").click();
   assert.equal($("#handoff-url").value, "");
   $("#handoff-choices [value='3']").click();
   const url = $("#handoff-url").value;
-  assert.equal(url, link.replace("notes=01", "notes=13"));
+  assert.equal(url, shared.replace("notes=01", "notes=13"));
   let copied;
   Object.defineProperty(window.navigator, "clipboard", {value: {writeText: value => { copied = value; }}});
   await $("#handoff-copy").onclick();
@@ -123,6 +124,13 @@ test("INC-009 hands every pair of report notes to INC-010 without giving away th
   const {$, window} = receiver;
   for (const notes of ["01", "02", "03", "12", "13", "23"]) {
     const url = sender.send(...notes);
+    assert.equal(new URL(url).pathname, "/kube-after-dark/handoff/report/");
+    sender.$("#handoff-toggle").click();
+    assert.match(sender.$("#handoff-destination").textContent, /INC-010 .*Ночь 02 .*06:00 UTC/);
+    assert.equal(sender.$("#handoff-toggle").getAttribute("aria-expanded"), "true");
+    assert.equal(sender.$("#handoff-choices").hidden, true);
+    assert.equal(sender.$("#handoff-preview").hidden, false);
+    assert.ok(!sender.$("#handoff-preview").textContent.includes(report.nights[1].cause.ru));
     sender.$("#handoff-close").click();
     assert.equal(new URL(url).searchParams.get("notes"), notes);
     window.history.pushState(null, "", url);
@@ -130,6 +138,9 @@ test("INC-009 hands every pair of report notes to INC-010 without giving away th
     assert.equal($("#dispatch-id").textContent, "INC-010");
     const received = Array.from($("#handoff-notes").querySelectorAll("dd"), dd => dd.textContent);
     assert.deepEqual(received, Array.from(notes, i => entries[i][1]));
+    assert.equal(sender.$("#handoff-preview dl").textContent, $("#handoff-notes dl").textContent);
+    assert.equal(sender.$("#handoff-preview h3").textContent, $("#incident-name").textContent);
+    assert.equal(sender.$("#handoff-preview p").textContent, $("#dispatch-brief").textContent);
     assert.ok(!$("#handoff-notes").textContent.includes(report.nights[1].cause.ru));
     assert.equal($("#clue-count").textContent, "0/2");
   }
@@ -142,7 +153,9 @@ test("a Senior handoff retains manual diagnosis and separate verification", t =>
   const change = "helm upgrade checkout ./chart --reuse-values --set ";
   first.submit(["k describe svc checkout", "k get pods --show-labels", change + "service.selector.app=checkout",
     "k logs deploy/gateway", "metrics"]);
-  assert.equal(first.send(1, 2), link.replace("practice", "senior").replace("notes=01", "notes=12"));
+  assert.equal(first.send(1, 2), shared.replace("practice", "senior").replace("notes=01", "notes=12"));
+  first.$("#handoff-toggle").click();
+  assert.match(first.$("#handoff-preview .handoff-heading").textContent, /Senior DevOps/);
   first.$("#handoff-play").click();
   assert.ok(first.$("#quick-checks").hidden);
   assert.match(first.$("#handoff-notes").textContent, /Senior DevOps/);
@@ -160,7 +173,7 @@ test("a Senior handoff retains manual diagnosis and separate verification", t =>
 test("file URLs remain playable with blocked storage and export a portable Pages link", t => {
   const first = load(t, "file:///tmp/docs/index.html#terminal/checkout-1/ru", null);
   first.solve(0);
-  assert.equal(first.send(0, 1), link.replace("lang=en", "lang=ru"));
+  assert.equal(first.send(0, 1), shared.replace("lang=en", "lang=ru"));
   first.$("#handoff-play").click();
   assert.match(first.window.location.hash, /^#terminal\/checkout-2\/ru\/handoff\//);
   const second = load(t, first.window.location.href, null);
@@ -193,4 +206,70 @@ test("preview reports cannot send notes, malformed links fail safely and all pai
   assert.ok(invalid.$("#remedy").open && invalid.$("#handoff-notes").hidden);
   assert.match(invalid.$("#dialog-caption").textContent, /Смена не найдена/);
   assert.doesNotMatch(invalid.window.location.href, /handoff/);
+});
+
+test("a teammate preview can be edited without starting the recipient's shift or persisting discarded notes", t => {
+  const first = load(t, "http://127.0.0.1:8590/game/?utm_source=post#checkout-1");
+  const {$, window} = first;
+  first.solve(0);
+  const saved = {...window.localStorage};
+  const current = window.location.href;
+  const preview = $("#handoff-preview");
+  const toggle = $("#handoff-toggle");
+  first.send(0);
+  assert.ok(toggle.disabled && preview.hidden);
+  $("#handoff-choices [value='2']").click();
+  assert.ok(!toggle.disabled);
+  toggle.click();
+  assert.equal($("#handoff-count").textContent, "Teammate view");
+  assert.equal($("#handoff-url").value, link.replace(site, "http://127.0.0.1:8590/game/").replace("01", "02"));
+  assert.equal(preview.querySelectorAll("dd")[1].textContent, first.handoffEntries(first.pairs[0])[2][1]);
+  toggle.click();
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+  assert.equal($("#handoff-choices").querySelectorAll(":checked").length, 2);
+  assert.ok(preview.hidden && !$("#handoff-choices").hidden);
+  $("#handoff-choices [value='2']").click();
+  assert.ok(toggle.disabled && $("#handoff-copy").disabled && $("#handoff-play").disabled);
+  assert.equal($("#handoff-url").value, "");
+  $("#handoff-choices [value='3']").click();
+  toggle.click();
+  assert.equal(preview.querySelectorAll("dd")[1].textContent, first.handoffEntries(first.pairs[0])[3][1]);
+  assert.equal(window.location.href, current);
+  assert.deepEqual({...window.localStorage}, saved);
+  $("#handoff-close").click();
+  first.send();
+  assert.ok(toggle.disabled && preview.hidden && !$("#handoff-choices").hidden);
+  assert.equal($("#handoff-choices").querySelectorAll(":checked").length, 0);
+});
+
+test("campaign tags are discarded while both notes and the original handoff progress survive", t => {
+  const plain = link.replace("checkout-2", "report-2").replace("lang=en", "lang=ru");
+  const tagged = plain + "&utm_source=post&utm_medium=chat&fbclid=x&gclid=y&yclid=z";
+  const app = load(t, tagged);
+  const {$, window} = app;
+  assert.equal(window.location.href, plain + "#terminal");
+  assert.ok(!$("#remedy").open && !$("#handoff-notes").hidden);
+  assert.equal($("#dispatch-id").textContent, "INC-010");
+  assert.equal($("#handoff-notes").querySelectorAll("dd").length, 2);
+  assert.match($("#handoff-notes dl").textContent, /suspend=true/);
+  app.submit(["k get jobs"]);
+  assert.equal($("#clue-count").textContent, "1/2");
+  const restored = load(t, plain, {...window.localStorage});
+  assert.equal(restored.$("#clue-count").textContent, "1/2");
+  assert.equal(restored.$("#handoff-notes dl").textContent, $("#handoff-notes dl").textContent);
+  for (const extra of ["&utm_campaign=launch&utm_source=b", "&utm_content=a&utm_id=5", "&msclkid=x&ttclid=v"]) {
+    assert.equal(app.parseHandoff(new URL(tagged + extra).searchParams).id, "report-2");
+  }
+  const spec = new URL(tagged);
+  for (const [key, value] of new URL(plain).searchParams) {
+    const duplicate = new URLSearchParams(spec.search);
+    duplicate.append(key, value);
+    assert.equal(app.parseHandoff(duplicate), undefined);
+    duplicate.delete(key);
+    assert.equal(app.parseHandoff(duplicate), undefined);
+  }
+  for (const extra of ["&custom=raw", "&utm_notes=10", "&case=checkout-2", "&%6eotes=02"]) {
+    assert.equal(app.parseHandoff(new URL(tagged + extra).searchParams), undefined);
+  }
+  for (const bad of [null, undefined, {}, "invalid"]) assert.equal(app.parseHandoff(bad), undefined);
 });

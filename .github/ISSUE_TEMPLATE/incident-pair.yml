@@ -1,28 +1,40 @@
-name: Propose a pair of incidents
-description: One Kubernetes alert with two different root causes
+name: Suggest an incident pair
+description: Describe one alert with two causes. No code or YAML needed.
 title: "[Incident pair] "
 body:
   - type: markdown
     attributes:
       value: |
-        Use synthetic data. Leave out company names, production logs, private addresses and credentials.
-        [Read the missing report example](https://github.com/escloseeysss/kube-after-dark/blob/main/CONTRIBUTING.md#example-issue) or contribute a playable YAML pair.
+        Start with the alert and two possible causes. Add clues and a recovery check if you have them.
+        Use fictional data. Leave out production logs, private addresses and credentials.
+
+        [See the Pending Pod example](https://github.com/escloseeysss/kube-after-dark/blob/main/CONTRIBUTING.md#first-pair)
   - type: input
     id: alert
     attributes:
-      label: What does the pager say on both nights?
-      placeholder: A CronJob has missed its last two runs
+      label: What alert fires on both nights?
+      placeholder: The worker Pod has been Pending for 10 minutes.
     validations:
       required: true
   - type: textarea
     id: causes
     attributes:
-      label: What goes wrong each night?
-      description: Explain why the fix from the first night would fail on the second.
+      label: What caused it each night?
+      placeholder: |
+        Night 1 — The Pod requests more CPU than any node has available.
+        Night 2 — The Pod lacks a toleration for the nodes’ taint.
     validations:
       required: true
   - type: textarea
     id: clues
     attributes:
-      label: Which read-only checks tell the two failures apart?
-      description: Include a short example of the different output and a way to verify recovery.
+      label: Which clues tell the nights apart?
+      placeholder: |
+        kubectl describe pod worker
+        Night 1 — FailedScheduling, insufficient CPU
+        Night 2 — FailedScheduling, untolerated taint
+  - type: input
+    id: recovery
+    attributes:
+      label: How would you verify recovery?
+      placeholder: The worker is Ready and processes a test job.

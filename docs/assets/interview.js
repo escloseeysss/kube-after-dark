@@ -26,8 +26,8 @@ function loadInterview() {
 
 function saveInterview(shift) {
   if (interview.startedAt === undefined) return;
-  const {id, startedAt, answers, endedAt, reason} = interview;
-  interviewBackup = {id, startedAt, answers, endedAt, reason, shift};
+  const {id, startedAt, answers, endedAt, reason, optionOrder} = interview;
+  interviewBackup = {id, startedAt, answers, endedAt, reason, optionOrder, shift};
   if (canSave) storeProgress("run", JSON.stringify(interviewBackup));
 }
 
@@ -147,7 +147,8 @@ function renderInterview() {
   start.querySelector("span").textContent = ready ? text("Начать интервью", "Start interview")
     : ended ? text("Мой результат", "View result") : text("Продолжить", "Resume");
   if (ready) return;
-  const questions = interviewQuestions[run.id];
+  // An existing attempt must keep the questions it was graded against.
+  const questions = interview.optionOrder ? interviewQuestions[run.id] : legacyInterviewQuestions[run.id] ?? interviewQuestions[run.id];
   const grades = interviewCore.score(interview, run, questions);
   $("#points").textContent = text("Практика ", "Practical ") + (grades.total - grades.discussion) + " / 60";
   if (view !== "interview") return;
@@ -175,14 +176,16 @@ function renderInterviewQuestion(question) {
   const key = interview.startedAt + "/" + interview.id + "/" + step;
   const choice = list.dataset.step === key ? list.querySelector("input:checked")?.value : null;
   list.dataset.step = key;
-  list.replaceChildren(...question.options.map((option, i) => {
+  const order = interview.optionOrder?.[step] ?? [0, 1, 2];
+  list.replaceChildren(...order.map((i, position) => {
+    const option = question.options[i];
     const label = node("label", "iv-option");
     const radio = document.createElement("input");
     radio.type = "radio";
     radio.name = "option";
     radio.value = i;
     radio.checked = String(i) === choice;
-    label.append(radio, node("span", "font-mono", "ABC"[i]), node("span", "", option[language]));
+    label.append(radio, node("span", "font-mono", "ABC"[position]), node("span", "", option[language]));
     return label;
   }));
   $("#interview-confirm").disabled = !list.querySelector("input:checked");

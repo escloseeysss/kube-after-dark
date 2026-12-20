@@ -77,3 +77,19 @@ test("a target counts commands only, while a duel ranks points first and command
   assert.equal(outcome(duel, 80, 8), "draw");
   assert.equal(outcome(duel, 80, 9), "loss");
 });
+
+test("rounds preserve legacy v1 keys and reject malformed or ambiguous rematch ids", () => {
+  const round = "abc123456def";
+  const next = {...spec, round};
+  assert.equal(key(spec), "v1:2028-02-29:checkout-1:8:100");
+  const link = url(base, next, "ru");
+  assert.deepEqual({...parse(link)}, next);
+  assert.equal(key(next), key(spec) + ":" + round);
+  assert.notEqual(key(next), key({...next, round: "abc123456de0"}));
+  link.searchParams.append("round", round);
+  assert.equal(parse(link), null);
+  for (const value of ["", "ABC123456DEF", "abcdef", "abc123456deg", "abc123456def0", "abc123:56def"]) {
+    link.searchParams.set("round", value);
+    assert.equal(parse(link), null);
+  }
+});

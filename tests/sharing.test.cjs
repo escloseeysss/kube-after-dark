@@ -26,7 +26,7 @@ function load(t, route) {
     {get: (target, key) => target[key] || (() => {})});
   HTMLCanvasElement.prototype.toBlob = fn => fn(new window.Blob(["mock"], {type: "image/png"}));
   const code = Array.from(document.scripts, script => read(script.getAttribute("src"))).join("\n");
-  const api = window.eval(code + "\n;({navigate, slotById, interviewQuestions})");
+  const api = window.eval(code + "\n;({navigate, slotById, interviewQuestions, shareBase, friendURL, handoffURL, parseHandoff, drillURL})");
   const generate = window.kadQRCode;
   let encoded;
   window.kadQRCode = (...args) => {
@@ -63,7 +63,7 @@ test("shift links, victory QR and native PNG sharing use a resolved incident eve
   await $("#result-victory").onclick();
   await $("#card-share").onclick();
   assert.equal(sent.url, qr());
-  assert.match(sent.url, /\/duel\/\?mode=friend&v=1&case=checkout-1&day=[0-9-]+&par=5&points=100&lang=ru$/);
+  assert.match(sent.url, /\/duel\/checkout\/\?mode=friend&v=1&case=checkout-1&day=[0-9-]+&par=5&points=100&lang=ru$/);
   assert.equal(sent.files[0].name, "kube-after-dark-win-checkout-1-ru.png");
   assert.doesNotMatch(sent.text, /worker|selector|gateway|helm/);
   assert.match(sent.text, /100\/100/);
@@ -132,4 +132,81 @@ test("static Pages links have unique public previews and preserve only playable 
   }
   assert.equal(images.size, cases.length);
   assert.equal(titles.size, cases.length);
+});
+
+test("a perfect draw shares one spoiler-free rematch via text, invite and QR", async t => {
+  const {$, solveCheckout, navigator, qr} = load(t, "?mode=friend&v=1&case=checkout-1&day=2026-01-01&par=5&points=100&lang=ru");
+  let message;
+  navigator.clipboard = {writeText: async msg => { message = msg; }};
+  solveCheckout();
+  $("#pm-next").click();
+  $("#friend-rematch").click();
+  const link = $("#friend-url").value;
+  $("#friend-close").click();
+  await $("#daily-copy").onclick();
+  assert.match(message, /Реванш · Ночь 02 · INC-004/);
+  assert.ok(message.endsWith(link));
+  await $("#daily-card").onclick();
+  assert.equal(qr(), link);
+  message = "";
+  await $("#card-copy").onclick();
+  assert.match(message, /Реванш · Ночь 02 · INC-004/);
+  assert.ok(message.endsWith(link));
+  assert.doesNotMatch(message, /helm|selector|gateway|targetPort|points=/);
+});
+
+function follow(url) {
+  const {window} = new JSDOM(read(url.pathname.slice(new URL(root).pathname.length) + "index.html"), {url});
+  try {
+    const {document, location} = window;
+    const meta = key => document.querySelector('meta[property="og:' + key + '"]').content;
+    const image = meta("image");
+    assert.equal(image, url.origin + url.pathname + "preview.jpg");
+    assert.equal(document.querySelector('meta[name="twitter:image"]').content, image);
+    assert.equal(document.querySelector("script").src, root + "assets/preview.js");
+    assert.equal(readFileSync(path.join(__dirname, "../docs", new URL(image).pathname.slice(new URL(root).pathname.length))).readUInt16BE(0), 0xffd8);
+    let target;
+    runInNewContext(read("assets/preview.js"), {document, URL, URLSearchParams,
+      location: {search: location.search, hash: location.hash, replace: href => { target = new URL(href); }}});
+    assert.equal(target.origin + target.pathname, root);
+    return {target, title: meta("title")};
+  } finally {
+    window.close();
+  }
+}
+
+test("each incident has dedicated previews that keep the selected night, goal or notes", t => {
+  const {api} = load(t, "?mode=senior&lang=ru");
+  const titles = new Set();
+  for (const pair of ["checkout", "worker", "rollout", "ledger", "report", "tls", "pipeline", "disk", "pager", "access"]) {
+    const id = pair + "-2";
+    const practice = new URL(api.drillURL(api.slotById(id).scene, 2));
+    if (pair !== "checkout") {
+      const {target, title} = follow(practice);
+      assert.equal(target.href, root + "?lang=ru&mode=senior#" + id);
+      titles.add(title);
+    }
+    const duel = new URL(api.friendURL({id, par: 7, points: null, day: "2026-01-01", round: "a123456789bc"}));
+    assert.equal(duel.origin + duel.pathname, root + "duel/" + pair + "/");
+    const match = follow(duel);
+    assert.equal(match.target.search, duel.search);
+    titles.add(match.title);
+    const spec = {id, senior: true, notes: "13"};
+    const handoff = api.handoffURL(api.shareBase(pair, "handoff"), spec, "ru");
+    assert.equal(handoff.origin + handoff.pathname, root + "handoff/" + pair + "/");
+    handoff.searchParams.set("utm_source", "post");
+    const shift = follow(handoff);
+    assert.deepEqual({...api.parseHandoff(shift.target.searchParams)}, spec);
+    titles.add(shift.title);
+  }
+  assert.equal(titles.size, 29);
+});
+
+test("preview redirects cannot silently repair conflicting cases, modes or handoff notes", t => {
+  const {api} = load(t, "?lang=ru");
+  const shift = root + "handoff/report/?mode=handoff&v=1&case=report-2&notes=01&level=practice&lang=ru";
+  for (const url of [shift + "&mode=friend", shift + "&notes=12", shift + "&case=report-2",
+    shift + "&extra=bad", shift.replace("report-2", "checkout-2")]) {
+    assert.equal(api.parseHandoff(follow(new URL(url)).target.searchParams), undefined, url);
+  }
 });

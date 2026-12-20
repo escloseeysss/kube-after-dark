@@ -19,6 +19,9 @@ function clusterGuide(pair) {
     "rollout status deploy/NAME · " + resources[pair.id]
   ];
   if (pair.id !== "worker") syntax.push("get " + (pair.id === "checkout" ? "svc" : "deploy") + " NAME -o yaml");
+  if (pair.id === "checkout" || pair.id === "ledger") {
+    syntax.push("get endpointslices -l kubernetes.io/service-name=" + (pair.id === "checkout" ? "checkout" : "postgres"));
+  }
   if (pair.id === "ledger") syntax.push(
     "get netpol [NAME] [-o yaml] · describe netpol ledger-egress",
     "exec deploy/ledger -- printenv PGHOST",
@@ -28,6 +31,24 @@ function clusterGuide(pair) {
   const commands = syntax.join("\n");
   return {ru: "Диагностика в пространстве имён " + pair.namespace + "\n" + commands,
     en: "Diagnostics in namespace " + pair.namespace + "\n" + commands};
+}
+
+const replicaIPs = ["10.2.1.7", "10.2.2.8", "10.2.3.9"];
+
+function endpointList(command, namespace, services, result) {
+  const ep = command.match(/^get ep(?: ([\w-]+))?$/);
+  const selector = / (?:-l[ =]?|--selector[ =])kubernetes\.io\/service-name=([a-z0-9-]+)(?= |$)/;
+  if (!ep && !/^get endpointslices?(?:\.discovery\.k8s\.io)?$/i.test(command.replace(selector, ""))) return null;
+  const target = ep ? ep[1] : command.match(selector)?.[1];
+  const listed = services.filter(s => !target || s.name === target);
+  if (!listed.length) return ep ? null : result("No resources found in " + namespace + " namespace.");
+  const header = ep ? "NAME       ENDPOINTS" : "NAME              ADDRESSTYPE   PORTS     ENDPOINTS                      AGE";
+  const rows = listed.map(({name, ips, port, suffix, age}) => {
+    if (ep) return name.padEnd(11) + (ips.map(ip => ip + ":" + port).join(",") || "<none>");
+    return (name + "-" + suffix).padEnd(18) + "IPv4          " + (ips.length ? String(port) : "<unset>").padEnd(10) +
+      (ips.join(",") || "<none>").padEnd(31) + age;
+  });
+  return result([header, ...rows].join("\n"), listed.find(s => s.check !== undefined)?.check);
 }
 
 // Namespace validation and the recorded commands are shared with the guided terminal.
@@ -47,7 +68,7 @@ function clusterCommand(shift, raw) {
   if (fixed && check === verify) return verified(recovered);
   if (pair.extra) {
     if (check === 1 || check === 2) return result(pair.extra.after[check - 1]);
-    if (check === 3) return result(recovered);
+    if (check === 3) return workloadLogs(shift, id, {});
     if (check !== -1) return result(outputs[check]);
     const tail = input.match(/^logs (?:deploy|deployment|deployments)\/([\w-]+) --tail[= ](\d{1,3})$/);
     if (tail && tail[1] === id && Number(tail[2]) === 0) return result("(no matching lines)");
@@ -219,12 +240,14 @@ function clusterCommand(shift, raw) {
   if (id === "checkout") {
     const selector = fixed ? app : "checkout-api";
     const targetPort = fixed && index ? 8080 : 8081;
-    const addresses = fixed || index ? [1, 2, 3].map(i => "10.2." + i + "." + (i + 6) + ":" + targetPort).join(",") : "<none>";
-    if (normalized === "get ep" || normalized === "get ep checkout") {
-      const output = "NAME       ENDPOINTS\ncheckout   " + addresses;
-      return index && !fixed ? result(output, 1) : verified(output);
-    }
+    const ips = fixed || index ? replicaIPs : [];
+    // An empty slice does not reveal the Service selector.
+    const endpoints = endpointList(normalized, namespace, [
+      {name: "checkout", suffix: "k48vz", age: "4m", ips, port: targetPort, check: fixed ? verify : index ? 1 : undefined}
+    ], result);
+    if (endpoints) return endpoints;
     if (normalized === "describe svc" || normalized === "describe svc checkout") {
+      const addresses = ips.map(ip => ip + ":" + targetPort).join(",") || "<none>";
       const output = outputs[1].replace("app=checkout-api", "app=" + selector).replace("8081/TCP", targetPort + "/TCP")
         .replace(/Endpoints:.*/, "Endpoints:         " + addresses);
       return fixed ? verified(output) : result(output, 1);
@@ -246,7 +269,7 @@ function clusterCommand(shift, raw) {
   return null;
 }
 
-function ledgerCommand({index, night: {outputs}}, command, fixed, result) {
+function ledgerCommand({pair, index, night: {outputs}}, command, fixed, result) {
   const host = index || fixed ? "postgres" : "postgre";
   const port = index && !fixed ? 6432 : 5432;
   const clue = (output, check) => result(output, fixed ? undefined : check);
@@ -264,10 +287,11 @@ function ledgerCommand({index, night: {outputs}}, command, fixed, result) {
     const services = outputs[1].split("\n");
     return clue(services[0] + "\n" + services[db ? 2 : 1], db ? 1 : undefined);
   }
-  if (command === "get ep" || command === "get ep postgres") {
-    const app = command === "get ep" ? "ledger     10.2.1.7:8080,10.2.2.8:8080,10.2.3.9:8080\n" : "";
-    return clue("NAME       ENDPOINTS\n" + app + "postgres   10.2.4.10:5432", 1);
-  }
+  const endpoints = endpointList(command, pair.namespace, [
+    {name: "ledger", suffix: "s9rbt", age: "12d", ips: replicaIPs, port: 8080},
+    {name: "postgres", suffix: "w6nqg", age: "19d", ips: ["10.2.4.10"], port: 5432, check: 1}
+  ], clue);
+  if (endpoints) return endpoints;
   if (command === "describe svc postgres") {
     return clue("Name: postgres\nNamespace: payments\nSelector: app=postgres\nIP: 10.96.14.64\nPort: 5432/TCP\nEndpoints: 10.2.4.10:5432", 1);
   }

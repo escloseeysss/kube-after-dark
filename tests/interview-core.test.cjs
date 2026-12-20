@@ -112,3 +112,21 @@ test("the rubric scores Senior evidence, unique wrong changes, recovery checks a
     assert.equal(score(full, shift, questions).total, 80 + points);
   }
 });
+
+test("follow-up orders are independent of the incident, validated and stable on restore", () => {
+  const draw = (...values) => start(ids, "", now, () => values.shift());
+  const original = draw(0, 0, 0, .99, .99);
+  const next = draw(0, .99, .99, 0, 0);
+  assert.equal(original.id, next.id);
+  assert.notDeepEqual(original.optionOrder[0], next.optionOrder[0]);
+  assert.notDeepEqual(original.optionOrder[1], next.optionOrder[1]);
+  assert.notDeepEqual(original.optionOrder[0], original.optionOrder[1]);
+  const saved = restore(original, ids, now);
+  original.optionOrder[0].reverse();
+  assert.deepEqual(saved.optionOrder[0], next.optionOrder[1]);
+  for (const order of [null, [[0,1,2]], [[2,1,0],[1,1,2]], [[1,0,3],[2,0,1]], ["abc","xyz"]]) {
+    assert.equal(restore({...next, optionOrder: order}, ids, now), null);
+  }
+  delete saved.optionOrder;
+  assert.deepEqual(restore(saved, ids, now), saved);
+});

@@ -19,6 +19,12 @@ pass: GET /version expected=42 actual=42 stale=0/100
 restored:
   en: All 100 requests now return build 42.
   ru: Все 100 запросов вернули сборку 42.
+decoy:
+  en: Restart the storefront pods to pull the image again.
+  ru: Перезапустить поды storefront для повторной загрузки образа.
+feedback:
+  en: The live Deployment still requests build 41. New pods will start with that version.
+  ru: В Deployment по-прежнему указана сборка 41. С ней и запустятся новые поды.
 scale:
   en: More release monitors cannot change a Git revision.
   ru: Реплики наблюдателя не меняют ревизию в Git.
@@ -31,6 +37,9 @@ nights:
     healthy: "build=42 registry=OK\ncommitted env/prod/values.yaml tag=42 branch=main"
     fault: "build=42 registry=OK\ncommitted env/stage/values.yaml tag=42 branch=main"
     log: "prod manifest still at tag=41, stage advanced to 42"
+    recoveryLog: |-
+      promotion path=env/prod/values.yaml tag=42
+      storefront rollout complete build=42
     signal: wrong_overlay
     key: promotion.overlay
     broken: stage
@@ -63,6 +72,9 @@ nights:
     healthy: "Path: env/prod\nTarget Revision: main\nSync Status: Synced"
     fault: "Path: env/prod\nTarget Revision: release-41\nSync Status: Synced"
     log: "storefront synced to release-41, main has tag=42"
+    recoveryLog: |-
+      storefront targetRevision=main sync=Synced
+      storefront rollout complete build=42
     signal: pinned_revision
     key: storefront.targetRevision
     broken: release-41

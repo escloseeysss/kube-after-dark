@@ -35,7 +35,7 @@ function routeURL(section, slot, lang, example) {
     url.hash = [section, interview ? "session" : daily ? daily.pinned || "today" : slot.id, lang, example || mode,
       daily?.pinned && daily.version].filter(Boolean).join("/");
   } else {
-    for (const name of ["day", "v", "par", "points", "notes", "level"]) url.searchParams.delete(name);
+    for (const name of ["day", "v", "par", "points", "round", "notes", "level"]) url.searchParams.delete(name);
     if (senior) url.searchParams.set("mode", activeMode);
     else url.searchParams.delete("mode");
     if (daily?.pinned) {
@@ -94,6 +94,7 @@ function navigate(section, slot = selectedSlot(), options = {}) {
   translate(lang);
   showSaveNotice();
   if (!scroll) return;
+  if (section === "journal" && options.returnToEntry) return focusCurrentEntry("instant");
   if (section === "terminal" && narrow() && revealAction("end")) return;
   const target = document.getElementById(section);
   target.scrollIntoView({block: "start", behavior: replace ? "instant" : "auto"});
@@ -101,7 +102,7 @@ function navigate(section, slot = selectedSlot(), options = {}) {
   else target.focus({preventScroll: true});
 }
 
-function readRoute() {
+function readRoute(terminalCase) {
   for (const modal of all("dialog[open]")) modal.close();
   const query = new URLSearchParams(location.search);
   const [hash, fileId, fileLanguage, fileExample, fileSpec] = location.hash.slice(1).split("/");
@@ -120,7 +121,7 @@ function readRoute() {
     openHandoff(spec, hash, {lang, replace: true});
     return;
   }
-  const create = mode === "friend" && !["case", "day", "par", "points", "v"].some(key => link.searchParams.has(key));
+  const create = mode === "friend" && !["case", "day", "par", "points", "round", "v"].some(key => link.searchParams.has(key));
   const invite = mode === "friend" && (create ? newFriendSpec(resultSlots[0]) : friendLink.parse(link));
   const date = fileId || query.get("day");
   const version = (local && fileId ? fileSpec : query.get("v")) || dailyCalendar.versionFor(date);
@@ -138,7 +139,10 @@ function readRoute() {
     showInvalidInvite();
     return;
   }
-  navigate(section, slot, {lang, example, replace: true, scroll: section !== "top" || Boolean(run)});
+  navigate(section, slot, {
+    lang, example, replace: true, scroll: section !== "top" || Boolean(run),
+    returnToEntry: terminalCase === slot.id
+  });
 }
 
 all("[data-mode]").forEach(button => button.onclick = () => {
@@ -169,11 +173,11 @@ document.addEventListener("click", event => {
   const link = event.target.closest('a[href^="#"]');
   if (!link || !screens.includes(link.hash.slice(1))) return;
   event.preventDefault();
-  navigate(link.hash.slice(1));
+  navigate(link.hash.slice(1), selectedSlot(), {returnToEntry: Boolean(link.closest("#terminal"))});
 });
 
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-window.addEventListener("popstate", () => readRoute());
+window.addEventListener("popstate", () => readRoute(view === "terminal" ? selectedSlot().id : undefined));
 window.addEventListener("hashchange", () => {
   if (location.href !== renderedURL) readRoute();
 });

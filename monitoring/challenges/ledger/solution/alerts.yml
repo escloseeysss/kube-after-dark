@@ -1,0 +1,6 @@
+groups:
+  - name: ledger
+    interval: 5s
+    rules:
+      - alert: LedgerDNSFailure
+        expr: ledger_dns_nxdomain_1m > 0

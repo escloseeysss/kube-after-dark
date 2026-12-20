@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Ledger · Alert Lab — Kube After Dark</title>
+  <meta name="description" content="One Prometheus rule, two nights of failed payments. Catch the DNS failure and stay quiet on TCP timeouts.">
+  <meta property="og:title" content="Two nights. One alert. · Kube After Dark">
+  <meta property="og:description" content="Compare two Ledger incidents and test a Prometheus rule on 60 samples in your browser.">
+  <meta property="og:image" content="https://escloseeysss.github.io/kube-after-dark/ledger/preview.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/style.css">
+  <script defer src="../../assets/game.js"></script>
+  <script defer src="../../assets/cases/ledger.js"></script>
+  <script defer src="../../assets/telemetry.js"></script>
+  <script defer src="../../assets/ledger-alert.js"></script>
+</head>
+<body class="bg-ink text-paper font-display antialiased">
+  <main class="alert-lab">
+    <header>
+      <a class="wordmark inline-flex items-center gap-2 font-bold" id="home" href="../../index.html">
+        <img src="../../assets/mark.svg" alt="" width="34" height="34">Kube After Dark
+      </a>
+      <div class="lab-nav">
+        <span class="micro">Prometheus <span>/</span> Alert Lab</span>
+        <div class="langs flex items-center font-mono" role="group" aria-label="Language">
+          <button type="button" lang="ru" data-lang="ru" aria-label="Русский">RU</button>
+          <span aria-hidden="true">/</span>
+          <button type="button" lang="en" data-lang="en" aria-label="English">EN</button>
+        </div>
+      </div>
+    </header>
+    <div class="lab-row">
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <section class="lab-brief">
+        <p class="micro lab-kicker">Ledger <span>/</span> INC-007 + 008</p>
+        <h1><span data-copy="title">Two nights.</span><br><span data-copy="subtitle">One alert</span><i>.</i></h1>
+        <p data-copy="task">100 payments failed on each night. Choose a rule that catches DNS failures, ignores TCP timeouts and clears on recovery.</p>
+      </section>
+      <section class="lab-replay" aria-labelledby="plot-label">
+        <div class="lab-tools">
+          <h2 class="micro" id="plot-label" data-copy="errors">DB errors · both nights</h2>
+          <strong id="percent"></strong>
+        </div>
+        <div class="lab-chart">
+          <svg viewBox="0 0 870 156" preserveAspectRatio="none" fill="none" aria-hidden="true">
+            <defs>
+              <pattern id="lab-hatch" patternUnits="userSpaceOnUse" width="8" height="8">
+                <path d="M-2 2 2-2M0 8 8 0M6 10 10 6" stroke="currentColor" stroke-opacity=".27"/>
+              </pattern>
+            </defs>
+            <polygon id="area" fill="url(#lab-hatch)"/>
+            <polyline id="curve" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+          </svg>
+          <span id="probe" aria-hidden="true"></span>
+          <input id="time" type="range" min="0" max="29" value="23" step="1">
+        </div>
+        <div class="lab-clock">
+          <button id="play" type="button"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><path d="M3 1 15 8 3 15Z"/></svg></button>
+          <output id="elapsed" for="time" aria-live="off" class="font-mono"></output>
+          <div class="lab-stops">
+            <button type="button" data-frame="0" data-copy="start">Start</button>
+            <button type="button" data-frame="23" data-copy="peak">Peak</button>
+            <button type="button" data-frame="25" data-copy="healthy">Recovery</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <form class="lab-row" id="lab-form">
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <fieldset class="lab-rules">
+        <legend class="sr-only" data-copy="choose">Choose a PromQL expression</legend>
+        <div class="lab-line micro">
+          <span>PromQL <span id="sample"></span></span><span data-copy="first">Night 01</span><span data-copy="second">Night 02</span>
+        </div>
+        <div id="conditions"></div>
+        <div class="lab-line lab-states">
+          <span class="micro" data-copy="state">Alert state</span><strong></strong><strong></strong>
+        </div>
+      </fieldset>
+      <section class="lab-check">
+        <div class="lab-tools">
+          <h2 class="micro" data-copy="test">Rule test</h2>
+          <button id="reset" type="button" data-copy="reset" hidden>Reset</button>
+          <span class="micro" id="score"></span>
+        </div>
+        <div role="status" aria-atomic="true" id="diagnosis">
+          <h3 id="verdict"></h3>
+          <p id="explain"></p>
+          <ul id="assertions" hidden><li></li><li></li><li></li></ul>
+        </div>
+        <button type="submit" id="check"><span data-copy="run">Test rule</span><span aria-hidden="true">→</span></button>
+        <a id="rule-yaml" download="alerts.yml" hidden><span data-copy="save">Save alerts.yml</span><span aria-hidden="true">↓</span></a>
+      </section>
+    </form>
+    <footer class="lab-row">
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <a class="lab-back" href="../index.html" id="ledger-link">← <span data-copy="ledger">Play Ledger</span></a>
+      <div class="lab-files">
+        <span class="micro" data-copy="simulation">Replay · 5s steps</span>
+        <a href="ledger.zip" download="ledger.zip" data-copy="zip">Exercise ZIP ↓</a>
+        <a href="https://github.com/escloseeysss/kube-after-dark/tree/main/monitoring/challenges/ledger" target="_blank" rel="noopener">GitHub ↗</a>
+      </div>
+    </footer>
+  </main>
+</body>
+</html>

@@ -96,6 +96,14 @@ test("checkout shows a LABELS column only for --show-labels", () => {
   }
 });
 
+test("EndpointSlice completion accepts singular resources, full API groups and selector aliases", () => {
+  const command = "get endpointslices -l kubernetes.io/service-name=checkout";
+  for (const prefix of ["k get endpointslice", "get endpointslices.discovery.k8s.io --selector=kubernetes.io/",
+    "kubectl get -l kubernetes.io/service-name=checkout endpoint"]) {
+    assert.deepEqual([...complete(checkout, prefix, [{cmd: command}])], ["kubectl " + command]);
+  }
+});
+
 test("log shortcuts preserve the resource, previous flag and requested tail", () => {
   const name = worker.commands[1].cmd.split(" ").at(-1);
   assert.equal(lookup(worker, "logs pod/" + name + " -p"), 3);

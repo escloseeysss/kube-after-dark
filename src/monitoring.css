@@ -70,7 +70,7 @@
   .board-tabs [aria-pressed=true] svg, .return-shell svg { color: var(--active) }
   .monitor-tools { justify-content: end; padding-right: var(--gut); gap: var(--gut) }
   .return-shell { min-height: 44px }
-  .monitor-heading { padding: clamp(1.16rem,2.75svh,2.2rem) var(--gut); border-right: var(--line) }
+  .monitor-heading { grid-row: 1 / 3; align-content: center; padding: clamp(1.16rem,2.75svh,2.2rem) var(--gut); border-right: var(--line) }
   .monitor-heading p, .monitor-condition, .monitor-stamp { color: var(--muted) }
   .monitor-heading .slash { margin-inline: .55em }
   .monitor-picker { position: relative; width: fit-content; gap: .85rem }
@@ -79,7 +79,7 @@
   .monitor-picker svg { color: var(--muted) }
   .monitor-heading .monitor-picker { margin-top: .45rem }
   #monitor-title { font-size: clamp(2rem,3.15vw,3.65rem); line-height: 1.06; font-weight: 700; letter-spacing: -.045em }
-  .monitor-filters { padding-inline: var(--gut); gap: clamp(.5rem,1.3vw,1.55rem); font-size: clamp(.83rem,1.06vw,1.05rem); font-weight: 500 }
+  .monitor-filters { padding: .95rem var(--gut) 0; gap: clamp(.5rem,1.3vw,1.55rem); font-size: clamp(.83rem,1.06vw,1.05rem); font-weight: 500 }
   .monitor-night, #monitor-compare, .monitor-window { min-height: 42px; border: 1px solid #ffffff27 }
   .monitor-night, #monitor-compare { padding-inline: 1em; gap: .7em; white-space: nowrap }
   #monitor-compare { color: #c5c5cc }
@@ -93,6 +93,31 @@
   .monitor-window button { height: 40px; min-width: 3.5em; padding-inline: .65em; color: #ababb5 }
   .monitor-window button + button { border-left: var(--line) }
   .monitor-window [aria-pressed=true] { background: #f4f4f517; color: white }
+  .monitor-timeline {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 13em;
+    gap: clamp(.85rem,1.35vw,1.5rem);
+    align-items: center;
+    padding: 0 var(--gut) .2rem;
+    font: 400 var(--small)/1.2 var(--font-mono);
+    white-space: nowrap;
+  }
+  #monitor-instant { font-variant-numeric: tabular-nums }
+  .monitor-ruler { position: relative; display: grid; align-items: center; height: 44px }
+  .monitor-ruler:has(:focus-visible) { outline: 1px solid var(--color-paper); outline-offset: 0 }
+  #monitor-ticks { position: relative; display: flex; align-items: center; justify-content: space-between; height: 1px; background: #ffffff1c }
+  #monitor-ticks i { width: 1px; height: 7px; background: #515159 }
+  #monitor-ticks .major { height: 13px; background: #858590 }
+  #monitor-ticks .event-tick { height: 13px; background: #d6d6dc }
+  #monitor-ticks::after { content: ""; position: absolute; left: var(--position); width: 3px; height: 19px; translate: -50% 0; background: var(--active) }
+  #monitor-seek { position: absolute; inset: 0 -2px; width: calc(100% + 4px); height: 100%; opacity: 0; cursor: ew-resize; touch-action: pan-y; appearance: none }
+  #monitor-seek::-webkit-slider-thumb { appearance: none; width: 4px; height: 44px }
+  #monitor-seek::-moz-range-thumb { width: 4px; height: 44px; border: none }
+  .monitor-edge { text-align: right; color: #a2a2ac }
+  #monitor-latest { display: flex; align-items: center; justify-content: end; gap: .55em; width: 100%; min-height: 44px; color: var(--color-paper) }
+  #monitor-latest span, #monitor-current { font: 500 1.08em/1.2 var(--font-display) }
+  #monitor-latest svg, #monitor-latest time { color: var(--active) }
+  #monitor-latest svg { flex: none }
   #monitor-verification {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -209,7 +234,8 @@
   .query-help code { font-size: .8rem }
   .query-desk { min-width: 0; display: flex; flex-direction: column }
   #promql-form { padding: 1.6rem var(--gut) 1rem; border-bottom: var(--line) }
-  #promql-form label { display: block; margin-bottom: .7rem; color: var(--muted) }
+  .query-label { display: flex; align-items: center; justify-content: space-between; margin-bottom: .7rem; color: var(--muted) }
+  #query-restore { min-height: 40px; margin-block: -.7rem; color: #c5c5cc; font-size: .83rem }
   .query-box { display: flex; border: 1px solid #ffffff42 }
   .query-box:focus-within { border-color: #ffffffa3 }
   #promql-input { padding-inline: 1rem; flex: 1; width: 0; min-width: 0; font-size: clamp(.86rem,1.06vw,1.04rem) }
@@ -230,6 +256,9 @@
   #monitor-span { letter-spacing: .015em; text-transform: none }
   .monitor-files a { display: inline-flex; align-items: center; min-height: 44px; color: #c7c7d0; font-size: clamp(.84rem,1.06vw,1.02rem); font-weight: 500 }
   @media (hover:hover) {
+    #monitor-latest:hover svg { transform: translateX(3px) }
+    #monitor-latest:hover, #query-restore:hover { color: var(--active) }
+    .monitor-ruler:hover #monitor-ticks i { background-color: #97979f }
     .monitor-link:hover, .open-plot:hover, .board-tabs button:hover, .chart-head button:hover, .monitor-event:hover, .monitor-files a:hover,
     #query-samples button:hover, .monitor-picker:hover svg, .chart-key:hover { color: white }
     .monitor-window button:hover, #monitor-compare:hover, .metric-choice:hover, .monitor-night:hover, #monitor-play:enabled:hover { background: #ffffff0d }
@@ -237,6 +266,8 @@
     #monitor-verify:enabled:hover { background: var(--active); color: var(--color-ink) }
   }
   @media (prefers-reduced-motion:no-preference) {
+    #monitor-latest svg, #monitor-latest, #query-restore, #monitor-ticks i { transition: transform .2s ease, color .18s, background-color .18s }
+    .monitor-ruler:not(:active) #monitor-ticks::after { transition: left .14s var(--settle) }
     .monitor-series:not(.previous) polyline { stroke-dasharray: 1; animation: monitor-trace .48s var(--settle) backwards }
     .chart-fill, .monitor-overview, #monitor-zoom[open] { animation: receive .26s ease-out }
     .board-tabs button::after, .monitor-filters button, #monitor-verify, .metric-choice, .monitor-files a { transition: color .18s, transform .23s ease, background-color .2s }
@@ -258,8 +289,9 @@
     #monitoring { width: calc(100% - 2rem); --gut: 1.15rem }
     .monitor-nav { grid-template-columns: auto 1fr auto; min-height: 3.8rem }
     .monitor-nav .wordmark span { display: none }
-    .monitor-toolbar { grid-template-columns: 1fr auto }
+    .monitor-toolbar { grid-template-columns: 39% 1fr }
     .monitor-heading { border: 0 }
+    .monitor-timeline { padding-left: 0 }
     .monitor-filters { gap: .55rem; padding-left: 0 }
     #monitor-compare { font-size: .77rem }
     .monitor-night { gap: .3rem }
@@ -294,15 +326,19 @@
     .return-shell { font-size: .84rem; gap: .28rem }
     .board-tabs { grid-column: 1/-1; grid-row: 2; border-top: var(--line); gap: 1.75rem }
     .board-tabs button { font-size: .91rem }
-    .monitor-toolbar { grid-template-columns: 1fr; padding-bottom: 1rem }
+    .monitor-toolbar { grid-template-columns: minmax(0,1fr) }
+    .monitor-timeline { padding-inline: var(--gut); gap: .75rem; grid-template-columns: auto minmax(0,1fr) 12em }
+    #monitor-latest { gap: .34em }
+    #monitor-latest svg { width: 1.1em }
+    #monitor-latest span, #monitor-current { font-size: 1em }
     #monitor-verification { grid-template-columns: minmax(0,1fr); gap: .5rem }
     #monitor-verify { padding-inline: .5rem }
-    .monitor-heading { display: flex; align-items: center; justify-content: space-between; padding-block: .92rem }
+    .monitor-heading { grid-row: auto; display: flex; align-items: center; justify-content: space-between; padding-block: .92rem }
     .monitor-heading .micro { order: 1; font-size: .63rem; letter-spacing: .03em }
     .monitor-heading .micro > :not(:last-child) { display: none }
     .monitor-heading .monitor-picker { margin-top: 0; gap: .5rem }
     #monitor-title { font-size: 1.85rem }
-    .monitor-filters { padding-inline: var(--gut); font-size: .8rem; gap: .4rem }
+    .monitor-filters { padding: 0 var(--gut); font-size: .8rem; gap: .4rem }
     .monitor-window button { min-width: 3.15em }
     #grafana-view, #prometheus-view, #monitor-secondary { display: block }
     #monitor-secondary > :not(:last-child), .monitor-overview { border-right: none }
@@ -341,6 +377,8 @@
   }
   @media (max-width: 24rem) {
     #monitoring { --gut: .75rem }
+    .monitor-timeline { font-size: .68rem; gap: .55rem }
+    #query-restore { font-size: .76rem }
     .monitor-nav .wordmark { font-size: .83rem }
     .return-shell svg { display: none }
     .monitor-tools, .monitor-filters { gap: .32rem }

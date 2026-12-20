@@ -2,6 +2,11 @@
 
 const handoffScreens = ["terminal", "monitoring", "postmortem"];
 const handoffSetup = $("#handoff-setup");
+const handoffTracking = new Set([
+  "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "utm_id",
+  "utm_source_platform", "utm_creative_format", "utm_marketing_tactic",
+  "fbclid", "gclid", "msclkid", "yclid", "gbraid", "wbraid", "ttclid"
+]);
 
 function handoffURL(base, spec, lang) {
   const url = new URL(base);
@@ -15,7 +20,10 @@ function handoffURL(base, spec, lang) {
 
 function parseHandoff(params) {
   const fields = ["mode", "v", "case", "notes", "level", "lang"];
-  if ([...params].length !== fields.length || !fields.every(key => params.has(key))) return;
+  if (!params || typeof params.getAll !== "function" || !fields.every(key => params.getAll(key).length === 1)) return;
+  for (const key of params.keys()) {
+    if (!fields.includes(key) && !handoffTracking.has(key.toLowerCase())) return;
+  }
   const id = params.get("case");
   const notes = params.get("notes");
   const level = params.get("level");
@@ -66,6 +74,13 @@ function handoffRow(label, value) {
   return row;
 }
 
+function fillHandoffNotes(target, spec) {
+  const entries = handoffEntries(run.pair);
+  target.querySelector(".handoff-heading").textContent = text("Записи смены · Ночь 01", "Handoff · Night 01") +
+    " / " + (spec.senior ? "Senior DevOps" : text("Практика", "Practice"));
+  target.querySelector("dl").replaceChildren(...Array.from(spec.notes, i => handoffRow(...entries[i])));
+}
+
 function renderHandoff() {
   const notes = $("#handoff-notes");
   const compare = $("#handoff-compare");
@@ -99,10 +114,7 @@ function renderHandoff() {
   }
   if (notes.dataset.shift !== progressKey) notes.open = true;
   notes.dataset.shift = progressKey;
-  const entries = handoffEntries(pair);
-  $("#handoff-notes summary span").textContent = text("Записи смены · Ночь 01", "Handoff · Night 01") +
-    " / " + (senior ? "Senior DevOps" : text("Практика", "Practice"));
-  $("#handoff-notes dl").replaceChildren(...Array.from(handoff.notes, i => handoffRow(...entries[i])));
+  fillHandoffNotes(notes, handoff);
   $("#handoff-notes p").textContent = run.phase === "done"
     ? text("Обе смены завершены. Сравни причины в разборе.", "Both shifts are complete. Compare the causes in the postmortem.")
     : text("Сбой повторился. Проверь заново, что происходит с сервисом.",
@@ -124,14 +136,33 @@ function selectedHandoff() {
   return {id: run.pair.id + "-2", senior, notes};
 }
 
+function showHandoffPreview(open, spec = selectedHandoff()) {
+  const preview = $("#handoff-preview");
+  const toggle = $("#handoff-toggle");
+  if (open && spec.notes.length !== 2) return;
+  $("#handoff-explain").hidden = $("#handoff-choices").hidden = open;
+  preview.hidden = !open;
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.querySelector("span").textContent = open ? text("Изменить", "Edit notes") : text("Предпросмотр", "Preview");
+  $("#handoff-count").textContent = open ? text("Экран коллеги", "Teammate view")
+    : text("Заметки", "Notes") + " · " + pad(spec.notes.length) + " / 02";
+  if (open) {
+    const {ticket, scene} = slotById(spec.id);
+    $("#handoff-destination").textContent = ticket + " / " + text("Ночь 02", "Night 02") + " / " + scene.time + " UTC";
+    $("#handoff-preview h3").textContent = scene.title[language];
+    $("#handoff-preview p").textContent = scene[language];
+    fillHandoffNotes(preview, spec);
+  }
+}
+
 function updateHandoff() {
   const spec = selectedHandoff();
   const ready = spec.notes.length === 2;
   for (const input of all("#handoff-choices input")) input.disabled = ready && !input.checked;
-  $("#handoff-choices legend").textContent = text("Заметки", "Notes") + " · " + pad(spec.notes.length) + " / 02";
-  $("#handoff-copy").disabled = $("#handoff-play").disabled = !ready;
+  showHandoffPreview(false, spec);
+  $("#handoff-copy").disabled = $("#handoff-play").disabled = $("#handoff-toggle").disabled = !ready;
   $("#handoff-copy").textContent = text("Копировать ссылку", "Copy link") + " ↗";
-  const base = localPreview ? location.href : publicSite;
+  const base = localPreview ? location.href : shareBase(run.pair.id, "handoff");
   const link = $("#handoff-url");
   link.closest(".invite-url").hidden = !ready;
   link.value = ready ? handoffURL(base, spec, language).href : "";
@@ -147,12 +178,12 @@ $("#pm-handoff").onclick = () => {
   $("#handoff-caption").textContent = text("Ночь 01 → 02", "Night 01 → 02") + " / " + (senior ? "Senior DevOps" : text("Практика", "Practice"));
   $("#handoff-art").src = terrainImages[selected].dataset.src;
   $("#handoff-title").textContent = text("Передать смену", "Shift Handoff");
-  $("#handoff-explain").textContent = text("Выбери две заметки. Коллега получит их в начале второй ночи и выяснит, почему сбой повторился.",
-    "Pick two notes for the next engineer. They’ll use them on night two to investigate why the alert returned.");
+  $("#handoff-explain").textContent = text("Выбери две заметки. Коллеге предстоит выяснить, почему сбой повторился.",
+    "Pick two notes to help your teammate investigate the same alert on night two.");
   $("#handoff-url").setAttribute("aria-label", text("Ссылка на смену", "Shift handoff link"));
   $("#handoff-play").textContent = text("Открыть смену", "Open shift") + " →";
   const choices = $("#handoff-choices");
-  choices.replaceChildren(choices.querySelector("legend"), ...handoffEntries(run.pair).map(([label, value], i) => {
+  choices.replaceChildren(...handoffEntries(run.pair).map(([label, value], i) => {
     const row = node("label", "");
     const input = node("input", "");
     input.type = "checkbox";
@@ -166,6 +197,10 @@ $("#pm-handoff").onclick = () => {
 };
 
 $("#handoff-choices").onchange = updateHandoff;
+$("#handoff-toggle").onclick = () => {
+  showHandoffPreview($("#handoff-preview").hidden);
+  $("#handoff-setup .invite-content").scrollTop = 0;
+};
 $("#handoff-close").onclick = () => handoffSetup.close();
 $("#handoff-url").onclick = event => event.target.select();
 $("#handoff-play").onclick = () => {

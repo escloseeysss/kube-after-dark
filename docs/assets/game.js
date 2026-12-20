@@ -7,6 +7,29 @@ function registerPair(pair) {
   pairs.push(pair);
 }
 
+// Presentation order is independent of the stable IDs in saves, reports and handoffs.
+function shuffledOrder(size, random = Math.random) {
+  const order = Array.from({length: size}, (_, i) => i);
+  for (let i = size - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
+function validOrder(order, size) {
+  return Array.isArray(order) && order.length === size && new Set(order).size === size &&
+    Array.from(order).every(i => Number.isInteger(i) && i >= 0 && i < size);
+}
+
+function practiceOrder(pair) {
+  // The first command is already displayed when the terminal opens.
+  return {
+    checks: [0, ...shuffledOrder(pair.commands.length - 1).map(i => i + 1)],
+    fixes: shuffledOrder(pair.fixes.length)
+  };
+}
+
 class Shift {
   constructor(pair, index) {
     this.pair = pair;

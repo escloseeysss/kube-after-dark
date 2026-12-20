@@ -208,8 +208,30 @@
     padding: .9rem var(--inset);
     line-height: 1.45;
   }
-  .console:has(#completions:not([hidden])) #console-log { min-height: 0 }
-  .console-tip:has(+ #completions:not([hidden])) { display: none }
+  .console.wide #console-log, .console:has(#completions:not([hidden])) #console-log { min-height: 0 }
+  .console-tip:empty, .console-status:has(+ #completions:not([hidden])) .console-tip { display: none }
+  .console-action {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .4rem 0;
+    margin-inline: var(--inset);
+    min-height: 3.25rem;
+    text-align: left;
+    font-size: clamp(.9rem,1.04vw,1.1rem);
+    line-height: 1.4;
+    font-weight: 600;
+  }
+  .console-status .console-action:focus-visible { outline-offset: 1px }
+  .console-action svg { flex: none; color: var(--color-signal) }
+  .console-progress, .console-action code { color: #bfbfc9; font-weight: 400 }
+  .console-progress::before, .fix-meta > :first-child::before {
+    content: ""; display: inline-block; vertical-align: .13em;
+    width: 6px; height: 6px; margin-right: .8em; background: var(--color-signal);
+  }
+  .console-progress::after, .console-action code::after { content: "·"; margin-left: .75rem; color: var(--muted) }
+  .console-action code { font-size: var(--code-size); overflow-wrap: anywhere }
+  .console-label { white-space: nowrap }
   #completions {
     flex: none;
     margin-inline: var(--inset);
@@ -297,7 +319,7 @@
   #remedy { width: min(92vw, 35rem); max-width: none; max-height: 86dvh; overscroll-behavior: contain }
   #dialog-contents { margin-top: 1.1rem }
   #dialog-contents p { font-size: 1rem; line-height: 1.6; color: #b9b9c3; margin-block: 1rem }
-  #dialog-contents button, .command-list button {
+  #dialog-contents button:not(.pan), .command-list button {
     display: flex;
     align-items: center;
     gap: 1rem;
@@ -319,7 +341,56 @@
   #dialog-contents .wrong-choice { padding: .3rem 0 .3rem 1rem; border-left: 2px solid var(--color-signal); margin-block: .25rem 1.2rem; font-size: .92rem }
   .restart-confirm { background: var(--color-signal); color: var(--color-ink); justify-content: center; font-weight: 700 }
 
+  #remedy[open]:has(.fix-panel) {
+    --gutter: clamp(1.2rem,2.2vw,2rem);
+    display: grid;
+    grid-template-rows: auto minmax(0,1fr);
+    width: min(90vw,73rem);
+    max-height: 90dvh;
+    padding: 0;
+    overflow: hidden;
+  }
+  #remedy:has(.fix-panel) form { border-bottom: var(--line); padding: .85rem var(--gutter) }
+  #remedy:has(.fix-panel) form button { margin-right: -.65rem; flex: none }
+  #remedy:has(.fix-panel) h2 { font-size: clamp(1.35rem,2.1vw,1.95rem); letter-spacing: -.045em }
+  #dialog-contents:has(.fix-panel) { margin: 0; overflow: auto; scrollbar-color: #48484f transparent; scrollbar-width: thin }
+  .fix-panel { display: grid; grid-template-columns: 56% minmax(0,1fr) }
+  .fix-meta, .fix-panel h3, .fix-evidence summary { display: flex; align-items: center; gap: .75rem }
+  .fix-meta, .fix-panel h3 { justify-content: space-between }
+  .fix-meta { grid-column: 1/-1; padding: .85rem var(--gutter); color: #b9b9c3; border-bottom: var(--line) }
+  #fix-score { color: var(--color-paper) }
+  .fix-panel section { min-width: 0; padding: 1.25rem var(--gutter) 1.65rem }
+  .fix-panel h3 { margin-bottom: .9rem; font-size: 1rem; font-weight: 600; letter-spacing: -.01em }
+  .fix-panel h3 span { color: var(--muted); font: 400 .77rem/1.4 var(--font-mono); letter-spacing: 0 }
+  .fix-clues { background: #ffffff03 }
+  .fix-actions { position: relative; border-left: var(--line) }
+  .fix-actions::before, .fix-actions::after { content: ""; position: absolute; width: 11px; height: 1px; left: -6px; top: -1px; background: #797983 }
+  .fix-actions::after { transform: rotate(90deg) }
+  #dialog-contents .fix-clues p { margin: .85rem 0 0; font-size: .9rem }
+  .fix-evidence { border-block: var(--line) }
+  .fix-evidence + .fix-evidence { border-top: none }
+  .fix-evidence summary {
+    min-height: 3.35rem; padding-block: .65rem; color: #d6d6df; font-size: .96rem;
+    cursor: pointer; list-style: none; overflow-wrap: anywhere;
+  }
+  .fix-evidence summary::-webkit-details-marker { display: none }
+  .fix-evidence summary span { font-size: .78rem; color: var(--muted) }
+  .fix-evidence .fold { width: .9rem; height: .9rem; margin-left: auto; flex: none }
+  .fix-evidence[open] .fold, .fix-evidence[open] summary span { color: var(--color-signal) }
+  .fix-evidence[open] .fold::after { transform: rotate(0) }
+  .fix-output { font: 400 clamp(.75rem,.96vw,.8125rem)/1.55 var(--font-mono); padding-bottom: .85rem }
+  .fix-output .typed-line { font-size: inherit; gap: .65em }
+  .fix-output .result { margin-top: .55em }
+  .fix-output .columns { padding-bottom: .55rem; border-bottom: 1px dotted #ffffff29 }
+  .fix-output code { min-width: 0 }
+  .fix-panel .fix-choice { font-size: .96rem }
+  #dialog-contents .fix-choice:enabled { padding-block: 1rem }
+  .fix-choice:enabled::after { content: "→"; font: 1.1rem var(--font-mono); margin-left: auto; color: var(--muted) }
+  .fix-choice:has(+ .wrong-choice) span { text-decoration: line-through; text-decoration-color: var(--color-signal) }
+
   @media (hover:hover) {
+    .console-action:hover .console-label, .fix-evidence summary:hover, .fix-choice:enabled:hover::after { color: var(--color-signal) }
+    .console-action:hover svg { transform: translateX(3px) }
     #command-options .candidate:hover { background: #ffffff10; color: var(--color-paper) }
     .dispatch-meta a:hover, #get-hint:hover, .console-tools button:hover, #restart:hover { color: var(--color-paper); background: #ffffff0b }
     .check-action:hover, .command-list button:hover, #dialog-contents button:enabled:hover { background: #ffffff0c; color: var(--color-paper) }
@@ -328,6 +399,8 @@
     #execute:hover, #dialog-contents .restart-confirm:hover { background: var(--color-paper); color: var(--color-ink) }
   }
   @media (prefers-reduced-motion:no-preference) {
+    .console-action:not([hidden]), .fix-evidence[open] .fix-output { animation: receive .2s ease-out }
+    .console-action svg, .console-label, .fix-evidence summary { transition: color .18s, transform .18s ease-out }
     .workspace button, .check-label, .console-dialog button, #command-form, .candidate, #execute svg, #command-form .chevron {
       transition: color .16s, background-color .16s, transform .16s ease-out, border-color .16s;
     }
@@ -352,6 +425,13 @@
     #dispatch-brief { max-width: 66% }
   }
   @media (max-width:53rem) {
+    #remedy[open]:has(.fix-panel) { width: min(94vw,37rem); max-height: 93dvh }
+    .fix-panel { grid-template-columns: minmax(0,1fr) }
+    .fix-panel section { padding-block: 1rem }
+    .fix-actions { border-left: none; border-top: var(--line) }
+    .fix-actions::before, .fix-actions::after { display: none }
+    .fix-panel h3 { margin-bottom: .55rem }
+    .fix-evidence summary { min-height: 2.85rem }
     #command-options { max-height: min(5.65rem, 16svh) }
     .completion-bar { padding: .48rem .75rem; font-size: .6rem }
     .candidate { min-height: 2.8rem; padding-inline: .75rem }
@@ -382,6 +462,18 @@
     #restart { flex: none }
   }
   @media (max-width:39.99rem) {
+    .console-action { gap: .5rem; font-size: .86rem; min-height: 2.9rem }
+    .console-progress::after { margin-left: .5rem }
+    #console-verify { display: grid; grid-template-columns: auto 1fr; gap: .32rem .6rem }
+    #console-verify code { grid-column: 1/-1 }
+    #console-verify code::after { content: none }
+    #remedy[open]:has(.fix-panel) { --gutter: 1rem }
+    #remedy:has(.fix-panel) form { padding-block: .4rem }
+    .fix-meta { padding-block: .68rem; font-size: .65rem; letter-spacing: .035em }
+    .fix-panel h3 { font-size: .92rem }
+    .fix-panel h3 span { font-size: .72rem }
+    .fix-evidence summary, .fix-panel .fix-choice { font-size: .875rem }
+    #dialog-contents .fix-choice:enabled { padding: .72rem .25rem; gap: .6rem }
     .workspace { width: calc(100% - 1.4rem); --inset: .9rem; --code-size: .75rem }
     .dispatch { padding-block: 1.25rem 1.1rem }
     .dispatch-map { display: none }

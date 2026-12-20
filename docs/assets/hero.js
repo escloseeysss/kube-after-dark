@@ -5,7 +5,7 @@ const ledgerCase = pairs.find(pair => pair.id === "ledger");
 const incidents = [
   {
     id: "checkout", tickets: [1, 4], service: "checkout", ns: "shop", time: "02:17", peak: [551, 101],
-    metric: "HTTP 503", value: "100%",
+    value: "100%",
     severity: "SEV1", normal: "0%",
     title: {ru: "Ошибка 503 при заказе", en: "Checkout returns 503"},
     alert: {ru: "Стартовала распродажа. Товары попадают в корзину, но шлюз отклоняет каждый запрос на оформление заказа.", en: "The flash sale just went live. Shoppers can fill their carts, but the gateway rejects every order."},
@@ -16,7 +16,7 @@ const incidents = [
   },
   {
     id: "worker", tickets: [2, 5], service: "workers", ns: "jobs", time: "03:42", peak: [691, 89],
-    metric: "QUEUE", value: "840",
+    value: "840",
     severity: "SEV2", normal: "12",
     title: {ru: "Воркеры перезапускаются", en: "Workers keep restarting"},
     alert: {ru: "Клиенты ждут счета. Оба воркера недоступны, а в очередь продолжают поступать новые задачи.", en: "Both workers are down. Customers are still waiting for their invoices and the queue keeps growing."},
@@ -27,7 +27,7 @@ const incidents = [
   },
   {
     id: "rollout", tickets: [3, 6], service: "rates", ns: "billing", time: "04:53", peak: [366, 91],
-    metric: "ROLLOUT", value: "13 min",
+    value: "13 min",
     severity: "SEV2", normal: "2m",
     title: {ru: "Обновление rates зависло", en: "Rates rollout stalled"},
     alert: {ru: "Патч с исправленным курсом валют не доходит до пользователей. Все три реплики по-прежнему отдают старые цены.", en: "The exchange rate fix has been stuck for 13 minutes. All three replicas still quote the old prices."},
@@ -38,7 +38,7 @@ const incidents = [
   },
   {
     id: ledgerCase.id, tickets: [7, 8], service: "ledger", ns: ledgerCase.namespace, time: ledgerCase.time, peak: [746, 109],
-    metric: "DB ERR", value: ledgerCase.metric.value, normal: ledgerCase.metric.normal,
+    value: ledgerCase.metric.value, normal: ledgerCase.metric.normal,
     title: ledgerCase.title, alert: ledgerCase.alert, severity: ledgerCase.severity,
     measure: ledgerCase.metric.label, samples: ledgerCase.metric.samples,
     ru: "После релиза все три пода ledger готовы, но ни одна операция не проходит. Найди, где обрывается связь с PostgreSQL.",
@@ -62,7 +62,7 @@ for (const pair of pairs) {
   images[images.length - 1].after(images[art].cloneNode());
   incidents.push({
     id, tickets: [ticket, ticket + 1], service: id, ns: namespace, time, peak: incidents[art].peak,
-    metric: tag.toUpperCase(), value: metric.value, normal: metric.normal, measure: metric.label,
+    tag, value: metric.value, normal: metric.normal, measure: metric.label,
     title, alert, severity, samples: metric.samples, en: alert.en, ru: alert.ru
   });
 }
@@ -94,18 +94,19 @@ const english = {
   pmPrevent: "Prevention", pmEvidence: "Terminal evidence", pmAttempts: "What didn't work",
   pmDocs: "Kubernetes documentation", pmCompare: "Compare nights",
   logLink: "Log", journal: "Incident log", chooseNight: "Select a night",
+  currentIncident: "Jump to current",
   intro: "Same alerts on the second night. Different root causes.",
   nightOne: "Night 01", nightTwo: "Night 02", utc: "Time / UTC", severity: "Severity",
-  signalColumn: "Signal", navigate: "Select a row", toggle: "Expand or collapse", back: "Back to top",
+  workshop: "Create a case", signalColumn: "Signal", navigate: "Select a row", toggle: "Expand or collapse", back: "Back to top",
   catalog: "Commands", clear: "Clear output", expand: "Expand terminal", output: "Command output",
   input: "kubectl command", run: "Run", complete: "Complete", history: "History", shortClear: "Clear",
   sim: "Simulation", consoleLanguage: "Terminal language", hintButton: "Hint", evidence: "Evidence",
   fix: "Choose a fix", verify: "Verify recovery", local: "Simulation · No cluster connected", restart: "Restart",
   nav: "Navigation", language: "Language", guide: "How to play", close: "Close",
-  first: "Night", second: "shift", start: "Start shift", hint: "In your browser, no cluster needed",
-  signal: "Incident signal", alert: "Alert", incident: "Incident", chooser: "Choose an incident",
+  first: "Night", second: "shift", hint: "In your browser, no cluster needed",
+  signal: "Incident signal", incident: "Incident", chooser: "Choose an incident",
   previous: "Previous incident", next: "Next incident",
-  step1: "Pick an incident and a night in the log. Start the shift to open the terminal on this page.",
+  step1: "Pick an incident and a night here or in the log. Both nights share the same alert but have different root causes. Start a night to open the terminal.",
   step2: "Find two clues with the checks or with kubectl. Type help to list commands, Tab to complete and Enter to run.",
   step3: "Choose a fix and verify recovery to open the postmortem. A hint costs 15 points and each wrong fix costs 20. Checks are free."
 };
@@ -116,6 +117,8 @@ let night = 1;
 const terrain = $("#terrain");
 const terrainImages = terrain.querySelectorAll("img");
 const links = all("[data-case]");
+const heroNights = $("#hero-nights");
+const nightButtons = all("[data-hero-night]");
 for (const [section, id] of [["postmortem", "pm-star"], ["results", "result-star"], ["daily", "daily-star"], ["interview-result", "iv-star"]]) {
   const row = $("#star-invite").content.firstElementChild.cloneNode(true);
   row.querySelector("a").id = id;
@@ -133,12 +136,49 @@ function ticketFor(index, number) {
   return "INC-" + String(incidents[index].tickets[number - 1]).padStart(3, "0");
 }
 
+function updateHeroNights() {
+  heroNights.hidden = Boolean(challenge || handoff);
+  if (heroNights.hidden) return;
+  for (const button of nightButtons) {
+    const number = Number(button.dataset.heroNight);
+    const shift = sessions.get(incidents[selected].id + "-" + number);
+    const done = shift?.phase === "done";
+    const status = done ? text("Закрыт", "Resolved") : hasActivity(shift) ? text("В работе", "In progress") : "";
+    const label = button.querySelector("span").textContent + " · " + ticketFor(selected, number);
+    button.setAttribute("aria-pressed", String(number === night));
+    button.classList.toggle("solved", done);
+    button.title = label + (status ? " · " + status : "");
+    button.setAttribute("aria-label", button.title);
+  }
+}
+
+nightButtons.forEach(button => button.onclick = () => {
+  const number = Number(button.dataset.heroNight);
+  if (number !== night) pickIncident(selected, number);
+});
+heroNights.onkeydown = event => {
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  event.preventDefault();
+  const next = event.target === nightButtons[0] ? nightButtons[1] : nightButtons[0];
+  next.focus();
+  next.click();
+};
+
 const publicSite = "https://escloseeysss.github.io/kube-after-dark/";
 
+// New community pairs still work through the root until their static previews ship.
+const previewPairs = new Set(["checkout", "worker", "rollout", "ledger", "report", "tls", "pipeline", "disk", "pager", "access"]);
+
+function shareBase(id, mode = "") {
+  if (!previewPairs.has(id)) return publicSite + (mode === "duel" ? "duel/" : "");
+  if (mode) return publicSite + mode + "/" + id + "/";
+  return id === "checkout" ? publicSite : publicSite + id + "/";
+}
+
 function drillURL(scene = incidents[selected], number = night) {
-  const url = new URL(publicSite);
-  if (language === "ru") url.searchParams.set("lang", "ru");
   if (friend) return friendURL(friend);
+  const url = new URL(interview || daily ? publicSite : shareBase(scene.id));
+  if (language === "ru") url.searchParams.set("lang", "ru");
   if (interview) {
     url.pathname += "interview/";
     url.searchParams.set("mode", "interview");
@@ -151,7 +191,6 @@ function drillURL(scene = incidents[selected], number = night) {
     url.searchParams.set("v", daily.version);
     return url.href;
   }
-  if (scene.id === "ledger") url.pathname += "ledger/";
   if (senior) url.searchParams.set("mode", "senior");
   url.hash = scene.id + "-" + number;
   return url.href;
@@ -184,13 +223,20 @@ function pauseSignal() {
 function setSignal(index) {
   const scene = incidents[selected];
   const last = index === scene.samples.length - 1;
-  const sample = text("Замер ", "Sample ") + pad(index + 1) + "/" + scene.samples.length;
+  const prefix = text("Замер ", "Sample ");
+  const position = pad(index + 1) + "/" + scene.samples.length;
+  const [hour, minute] = scene.time.split(":").map(Number);
+  const point = hour * 60 + minute + index + 1 - scene.samples.length;
+  const stamp = pad(Math.floor(point / 60)) + ":" + pad(point % 60);
   const value = sampleReading(scene, index);
   seek.value = index + 1;
-  seek.setAttribute("aria-valuetext", sample + " · " + value);
-  $("#signal-state").textContent = last ? text("Алерт", "Alert") : sample;
+  seek.setAttribute("aria-valuetext", prefix + position + " · " + stamp + " UTC · " + value);
+  $("#signal-prefix").textContent = last ? "" : prefix;
+  $("#signal-position").textContent = last ? text("Алерт", "Alert") : position;
+  $("#clock").dateTime = stamp;
+  $("#clock").textContent = stamp + " UTC";
   $("#value").textContent = value;
-  $("#description").textContent = scene.metric + " · " + value;
+  $("#description").textContent = scene.measure[language] + " · " + value + " · " + normalReading(scene);
   Array.from(sampleBars.children).forEach((bar, i) => {
     bar.classList.toggle("current", i === index);
     bar.classList.toggle("future", i > index);
@@ -243,28 +289,42 @@ seek.onkeydown = event => {
 };
 document.addEventListener("visibilitychange", () => { if (document.hidden) pauseSignal(); });
 
+function revealCurrentCase() {
+  const button = links[selected].getBoundingClientRect();
+  const strip = caseStrip.getBoundingClientRect();
+  if (!strip.width) return;
+  const edge = parseFloat(getComputedStyle(caseStrip).paddingLeft) - 1;
+  if (button.left < strip.left + edge || button.right > strip.right - edge) {
+    caseStrip.scrollLeft += button.left - strip.left + (button.width - strip.width) / 2;
+  }
+}
+
+if (typeof ResizeObserver !== "undefined") {
+  const stripObserver = new ResizeObserver(revealCurrentCase);
+  stripObserver.observe(caseStrip);
+  links.forEach(button => stripObserver.observe(button));
+}
+window.addEventListener("pageshow", revealCurrentCase);
+
 function select(index) {
   selected = (index + incidents.length) % incidents.length;
   const scene = incidents[selected];
   const [x, y] = scene.peak;
-  terrain.style.setProperty("--peak-x", x / 10 + "%");
+  terrain.style.setProperty("--peak-x", x / 10 + "cqw");
   terrain.style.setProperty("--peak-y", y / 6.5 + "%");
-  $(".marker").classList.toggle("left", x > 600);
+  $(".marker").classList.toggle("left", x > 500);
   coordinates(x, y);
   links.forEach((button, i) => button.setAttribute("aria-pressed", String(i === selected)));
-  const button = links[selected].getBoundingClientRect();
-  const strip = caseStrip.getBoundingClientRect();
-  if (button.left < strip.left || button.right > strip.right) {
-    caseStrip.scrollLeft += button.left - strip.left + (button.width - strip.width) / 2;
-  }
+  revealCurrentCase();
   showTerrain(selected);
   $("#number").textContent = String(selected + 1).padStart(2, "0");
   $("#summary").textContent = interview ? interviewBrief() : friend ? friendBrief(scene) : scene[language];
-  $("#service").textContent = scene.service;
-  $("#clock").dateTime = scene.time;
-  $("#clock").textContent = scene.time + " UTC";
+  $("#service").textContent = scene.tag || scene.service;
+  const ticket = ticketFor(selected, night);
+  if ($("#hero-ticket").textContent !== ticket) $("#hero-ticket").textContent = ticket;
   $("#namespace").textContent = scene.ns;
-  $("#metric").textContent = scene.metric;
+  $("#metric").textContent = scene.measure[language];
+  $("#signal-normal").textContent = normalReading(scene);
   prepareSignal(scene);
   openEntry(selected);
   renderTerminal();
@@ -280,6 +340,7 @@ function translate(lang) {
     else el.textContent = text;
   });
   all("[data-lang]").forEach(el => el.setAttribute("aria-pressed", String(el.dataset.lang === lang)));
+  $("#workshop").href = (location.protocol === "file:" ? "community/index.html" : "community/") + "?lang=" + lang;
   const duel = $('[data-mode="friend"]');
   duel.title = duel.getAttribute("aria-label");
   renderMode();

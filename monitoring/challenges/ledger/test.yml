@@ -1,0 +1,80 @@
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 5s
+
+tests:
+  - name: Ledger replay from INC-007 and INC-008
+    interval: 5s
+    input_series:
+      - series: 'ledger_db_errors_percent{app="ledger",namespace="payments",night="1"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 10 35 68 92 100 100 25 0 0 0 0 0'
+      - series: 'ledger_db_errors_percent{app="ledger",namespace="payments",night="2"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 10 35 68 92 100 100 25 0 0 0 0 0'
+      - series: 'ledger_dns_nxdomain_1m{app="ledger",namespace="payments",night="1"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 10 35 68 92 100 100 25 0 0 0 0 0'
+      - series: 'ledger_dns_nxdomain_1m{app="ledger",namespace="payments",night="2"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0'
+      - series: 'ledger_tcp_timeouts_1m{app="ledger",namespace="payments",night="1"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0'
+      - series: 'ledger_tcp_timeouts_1m{app="ledger",namespace="payments",night="2"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 10 35 68 92 100 100 25 0 0 0 0 0'
+    alert_rule_test:
+      - alertname: LedgerDNSFailure
+        eval_time: 0s
+        exp_alerts: []
+      - alertname: LedgerDNSFailure
+        eval_time: 85s
+        exp_alerts: []
+      - alertname: LedgerDNSFailure
+        eval_time: 90s
+        exp_alerts: &dns_only
+          - exp_labels: {app: ledger, namespace: payments, night: "1"}
+      - alertname: LedgerDNSFailure
+        eval_time: 95s
+        exp_alerts: *dns_only
+      - alertname: LedgerDNSFailure
+        eval_time: 100s
+        exp_alerts: *dns_only
+      - alertname: LedgerDNSFailure
+        eval_time: 105s
+        exp_alerts: *dns_only
+      - alertname: LedgerDNSFailure
+        eval_time: 110s
+        exp_alerts: *dns_only
+      - alertname: LedgerDNSFailure
+        eval_time: 115s
+        exp_alerts: *dns_only
+      - alertname: LedgerDNSFailure
+        eval_time: 120s
+        exp_alerts: *dns_only
+      - alertname: LedgerDNSFailure
+        eval_time: 125s
+        exp_alerts: []
+      - alertname: LedgerDNSFailure
+        eval_time: 145s
+        exp_alerts: []
+
+  - name: DNS on Night 2 with only one failed lookup
+    interval: 5s
+    input_series:
+      - series: 'ledger_db_errors_percent{app="ledger",namespace="payments",night="1"}'
+        values: '0 100 0'
+      - series: 'ledger_db_errors_percent{app="ledger",namespace="payments",night="2"}'
+        values: '0 1 0'
+      - series: 'ledger_dns_nxdomain_1m{app="ledger",namespace="payments",night="1"}'
+        values: '0 0 0'
+      - series: 'ledger_dns_nxdomain_1m{app="ledger",namespace="payments",night="2"}'
+        values: '0 1 0'
+      - series: 'ledger_tcp_timeouts_1m{app="ledger",namespace="payments",night="1"}'
+        values: '0 100 0'
+      - series: 'ledger_tcp_timeouts_1m{app="ledger",namespace="payments",night="2"}'
+        values: '0 0 0'
+    alert_rule_test:
+      - alertname: LedgerDNSFailure
+        eval_time: 5s
+        exp_alerts:
+          - exp_labels: {app: ledger, namespace: payments, night: "2"}
+      - alertname: LedgerDNSFailure
+        eval_time: 10s
+        exp_alerts: []

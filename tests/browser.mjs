@@ -192,6 +192,21 @@ async function play(browser, name, viewport) {
       await click('#monitoring [data-board="grafana"]');
     }
     await el("#monitor-service").selectOption("0");
+    await click("#monitor-compare");
+    await click('#monitoring [data-window="15"]');
+    await el("#monitor-seek").press("ArrowLeft");
+    const instant = await el("#monitor-instant").textContent();
+    await backToShell();
+    await click('#terminal a[href="#monitoring"]');
+    await section("monitoring");
+    assert.equal(await el("#monitor-instant").textContent(), instant);
+    assert.equal(await el("#metric-time").textContent(), instant);
+    assert.equal(await el("#monitor-compare").getAttribute("aria-pressed"), "true");
+    assert.equal(await el('[data-window="15"]').getAttribute("aria-pressed"), "true");
+    await checkLayout("restored comparison");
+    await click("#monitor-latest");
+    await click("#monitor-compare");
+    await click('#monitoring [data-window="all"]');
     await backToShell();
     assert.equal(await el("#clue-count").textContent(), "0/2");
     assert.equal(await lastOutput(), cases[0].night.outputs[0]);
@@ -201,7 +216,13 @@ async function play(browser, name, viewport) {
   await el("#title").waitFor();
   await page.evaluate(async () => { await document.fonts.ready; });
   assert.equal(await el("html").getAttribute("lang"), "en");
-  assert.equal(await el("#start span").textContent(), "Start shift");
+  assert.equal(await el("#start span").textContent(), "Start night 01");
+  assert.equal(await el("#hero-ticket").textContent(), "INC-001");
+  await click('[data-hero-night="2"]');
+  assert.equal(await el("#hero-ticket").textContent(), "INC-004");
+  assert.equal(await el("#start span").textContent(), "Start night 02");
+  await el('[data-hero-night="2"]').press("ArrowLeft");
+  assert.equal(await el("#dispatch-id").textContent(), "INC-001");
   await checkLayout("hero");
   await checkStar(".nav-github");
   for (const selector of ["#pm-star", "#result-star", "#daily-star"]) assert.ok(await el(selector).isHidden(), selector);
@@ -212,9 +233,22 @@ async function play(browser, name, viewport) {
     await page.setViewportSize({ width: 320, height: 700 });
     await checkLayout("compact hero");
     await checkStar(".nav-github");
+    await click('#top [data-lang="ru"]');
+    for (const button of await el(".scenarios button").all()) {
+      await button.tap();
+      const scene = await el(".visual").boundingBox();
+      const header = await el(".upper").boundingBox();
+      const label = await el(".reading").boundingBox();
+      const tag = await button.innerText();
+      assert.ok(label.x >= scene.x && label.x + label.width <= scene.x + scene.width, tag + " metric fits");
+      assert.ok(label.y > header.y + header.height, tag + " metric clears the night selector");
+    }
     await page.setViewportSize(viewport);
+    await click('#top [data-case="0"]');
+    await click('#top [data-lang="en"]');
   }
   await el("#signal-seek").press("Home");
+  assert.equal(await el("#clock").textContent(), "01:54 UTC");
   assert.equal(await el("#value").textContent(), "0%");
   assert.equal(await el("#entries .event-body:not([hidden]) input[type=range]").inputValue(), "1");
   await el("#signal-seek").press("End");
@@ -225,6 +259,39 @@ async function play(browser, name, viewport) {
   assert.equal(await el("#play-signal").getAttribute("aria-label"), "Play signal history");
   await el("#signal-seek").press("Escape");
   assert.equal(await el("#signal-seek").inputValue(), "24");
+
+  await click('#top [data-case="9"]');
+  await click('[data-hero-night="2"]');
+  await click("#top .jump-link");
+  await section("journal");
+  await visibleAction("#journal-title");
+  await el("#journal-current").waitFor();
+  await visibleAction("#journal-current");
+  assert.equal(await el("#journal-current .current-ticket").textContent(), "INC-020");
+  await click("#journal-current");
+  async function checkCurrentEntry() {
+    await section("journal");
+    await el("#journal-current").waitFor({state: "hidden"});
+    const toggle = '#entries [aria-controls="report-access"]';
+    assert.ok(await el(toggle).evaluate(button => button === document.activeElement));
+    await visibleAction(toggle);
+    await visibleAction("#report-access a.cta");
+    await checkLayout("current incident");
+  }
+  await checkCurrentEntry();
+  await click(journalAction);
+  await section("terminal");
+  await page.goBack();
+  await checkCurrentEntry();
+  await page.goForward();
+  await section("terminal");
+  await click('#terminal a[href="#journal"]');
+  await checkCurrentEntry();
+  await click("#report-access .back-to-nights");
+  await visibleAction("#journal-title");
+  await click('#journal [data-night="1"]');
+  await click('#journal .log-end a[href="#top"]');
+  await section("top");
 
   await click('#top [data-case="3"]');
   assert.equal(await el("#service").textContent(), "ledger");
@@ -310,17 +377,29 @@ async function play(browser, name, viewport) {
     await checkLayout(id + " evidence");
     if (mobile) await visibleAction("#choose-fix");
 
-    await click("#choose-fix");
+    if (index === 0) {
+      await click("#expand");
+      await visibleAction("#console-fix");
+      await click("#console-fix");
+    } else await click("#choose-fix");
+    const clues = el("#remedy .fix-evidence");
+    assert.equal(await clues.count(), 2);
+    if (index === 0) {
+      await click("#remedy .fix-evidence:first-of-type summary");
+      assert.equal(await clues.first().locator("pre").innerText(), night.outputs[first]);
+    }
     const wrongIndex = (night.fix + 1) % pair.fixes.length;
     const wrong = `#remedy [data-fix="${wrongIndex}"]`;
     await click(wrong);
     assert.ok(await el("#remedy").isVisible());
     assert.ok(await el(wrong).isDisabled());
+    if (index === 0) assert.ok(await clues.first().locator("pre").isVisible());
     assert.equal(await el(".wrong-choice").textContent(), night.feedback[wrongIndex][lang]);
     await checkLayout(id + " feedback");
     await click(`#remedy [data-fix="${night.fix}"]`);
     await el("#remedy").waitFor({state: "hidden"});
-    if (mobile) await visibleAction("#verify-command");
+    const verify = index === 0 ? "#console-verify" : "#verify-command";
+    if (mobile || index === 0) await visibleAction(verify);
     if (index === 1) {
       if (mobile) await page.setViewportSize(viewport);
       await page.reload();
@@ -331,7 +410,7 @@ async function play(browser, name, viewport) {
       assert.equal(await el("#result-total").textContent(), "80");
     }
     assert.ok(await el("#postmortem").isHidden());
-    await click("#verify-command");
+    await click(verify);
     await section("postmortem");
     assert.equal(await lastOutput(), night.recovered);
     assert.equal(await el("#postmortem").getAttribute("data-shift"), id);
@@ -345,8 +424,20 @@ async function play(browser, name, viewport) {
     assert.equal(await el(moment).textContent(), "kubectl " + pair.commands[night.verify].cmd);
     await click('#pm-track input[value="1"]');
     assert.equal(await el(moment).textContent(), "kubectl " + pair.commands[first].cmd);
+    assert.ok(await el("#pm-window").isVisible());
+    assert.ok(await el(".pm-plot .sample").isHidden());
+    assert.match(await el("#pm-sample-time").textContent(), /^\d\d:\d\d–\d\d:\d\d UTC$/);
     await el('#pm-track input:checked').press("ArrowRight");
     assert.equal(await el(moment).textContent(), "kubectl " + pair.commands[second].cmd);
+    await checkLayout(id + " diagnostic interval");
+    if (id === "worker-2") {
+      for (const [step, time, count] of [[0, "03:42", "840"], [3, "03:43", "960"], [4, "03:47", "12"]]) {
+        await click(`#pm-track input[value="${step}"]`);
+        assert.equal(await el("#pm-sample-time").textContent(), time + " UTC");
+        assert.equal(await el(".pm-plot .reading-value").textContent(), count);
+        assert.ok(await el("#pm-window").isHidden());
+      }
+    }
     await click("#pm-evidence summary");
     assert.deepEqual(await el("#pm-evidence pre").allTextContents(),
       [night.outputs[first], night.outputs[second]]);
@@ -381,6 +472,16 @@ async function play(browser, name, viewport) {
   assert.equal(await el("#result-total").textContent(), String(80 * total));
   await checkLayout("summary");
   await checkStar("#result-star", "Star on GitHub");
+  const summaryActions = ["#result-continue", "#result-card", "#result-victory", "#result-file", "#result-copy"];
+  for (const action of summaryActions) await visibleAction(action);
+  for (const target of ["second-night", "first-night"]) {
+    await click(`.result-caption [aria-controls="${target}"]`);
+    await visibleAction("#" + target);
+    assert.ok(await el("#" + target).evaluate(title => title === document.activeElement));
+    if (!mobile) {
+      for (const action of summaryActions) await visibleAction(action);
+    }
+  }
   await openScorecard();
   const dimensions = await el("#card-image").evaluate(async img => {
     await img.decode();
@@ -696,7 +797,7 @@ async function play(browser, name, viewport) {
   const initial = Number((await invitation()).searchParams.get("par"));
   await click("#friend-more");
   const invite = await invitation();
-  assert.equal(invite.origin + invite.pathname, "https://escloseeysss.github.io/kube-after-dark/duel/");
+  assert.equal(invite.origin + invite.pathname, "https://escloseeysss.github.io/kube-after-dark/duel/checkout/");
   assert.deepEqual(Object.fromEntries(invite.searchParams), {
     mode: "friend", v: "1", case: "checkout-1", lang: locale,
     day: today.toISOString().slice(0, 10), par: String(initial + 1)
@@ -782,7 +883,7 @@ async function play(browser, name, viewport) {
     assert.equal(await el("#interview-question").textContent(), question.prompt[locale]);
     assert.ok(await el("#postmortem").isHidden());
     assert.ok(await el("#interview-confirm").isDisabled());
-    await click("#interview-options label:nth-child(" + (question.correct + 1) + ")");
+    await click('#interview-options label:has(input[value="' + question.correct + '"])');
     await checkLayout("interview question");
     await click("#interview-confirm");
   }

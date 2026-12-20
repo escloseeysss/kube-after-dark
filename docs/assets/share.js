@@ -100,7 +100,7 @@ function drawScorecard(ctx, card, image) {
     label(name.toUpperCase(), 472 + i * 365, 507);
     label(value, 769 + i * 365, 507, mono, paper, "right");
   });
-  const challenge = text("Твоя очередь", "Your turn");
+  const challenge = card.invite || text("Твоя очередь", "Your turn");
   label(challenge, 66, 594, font(33), paper);
   const x = 87 + ctx.measureText(challenge).width;
   ctx.beginPath();
@@ -222,6 +222,7 @@ function openDailyCard({day, points, commands, par, streak, misses}) {
 function openFriendCard(spec, points, commands) {
   const {scene, ticket, index, number} = slotById(spec.id);
   const title = text("Вызов другу", "Challenge a Friend") + " · " + ticket;
+  const reply = friendReply();
   const comparison = spec.points === null ? [
     [text("Цель по командам", "Command target"), pad(spec.par)],
     [text("Неверные правки", "Wrong fixes"), pad((scoring.maximum - points) / scoring.mistake)]
@@ -235,7 +236,8 @@ function openFriendCard(spec, points, commands) {
     stats: [[text("Мои команды", "My commands"), pad(commands)], ...comparison],
     totals: [["UTC", spec.day], [scene.service, text("Ночь ", "Night ") + pad(number)]],
     art: terrainImages[index].dataset.src, peak: scene.peak,
-    link: friendURL(withResult(spec, points, commands), true)
+    invite: reply.round && reply.points === null ? rematchLabel(reply) : "",
+    prompt: replyPrompt(reply), link: friendURL(reply)
   });
 }
 
@@ -276,6 +278,7 @@ async function previewCard(card) {
   const caption = card.title.includes(card.state) ? card.title : card.title + " · " + card.state;
   card.message = ["Kube After Dark", caption, card.heading, card.points + "/" + card.maximum].join(" · ") +
     "\n" + card.stats.map(row => row.join(" ")).join(" · ");
+  if (card.prompt) card.message += "\n" + card.prompt;
   cardFeedback.textContent = "";
   cardManual.hidden = true;
   cardManual.value = "";

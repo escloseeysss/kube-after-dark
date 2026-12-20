@@ -8,7 +8,8 @@ const interviewCore = (() => {
     const candidates = ids.filter(id => id !== previousId);
     if (!candidates.length) throw new RangeError("No interview incidents available");
     const id = candidates[Math.floor(random() * candidates.length)];
-    return {id, startedAt: now, answers: [], endedAt: null, reason: null};
+    const optionOrder = [shuffledOrder(3, random), shuffledOrder(3, random)];
+    return {id, startedAt: now, answers: [], endedAt: null, reason: null, optionOrder};
   }
 
   function remaining(state, now = Date.now()) {
@@ -55,6 +56,12 @@ const interviewCore = (() => {
       if (reason === "timeout" ? endedAt !== deadline : endedAt >= deadline) return null;
     }
     const state = {id, startedAt, answers: [...answers], endedAt, reason};
+    if (raw.optionOrder !== undefined) {
+      const order = raw.optionOrder;
+      if (!Array.isArray(order) || order.length !== 2 ||
+          !validOrder(order[0], 3) || !validOrder(order[1], 3)) return null;
+      state.optionOrder = order.map(indices => [...indices]);
+    }
     expire(state, now);
     return state;
   }

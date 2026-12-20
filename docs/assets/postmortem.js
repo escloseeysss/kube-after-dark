@@ -38,6 +38,7 @@ function postmortemData(demo) {
     title: local(summary.restored), cmd: demo ? command(issue.verify) : run.log.at(-1).command,
     output: issue.recovered
   }];
+  const scale = (senior || run.legacyFixes) && pair.extra?.scale;
   return {
     demo, ticket: $("#dispatch-id").textContent, cycle: $("#dispatch-night").textContent,
     title: local(incidents[selected].title), effect: local(impact[pair.id] || pair.alert),
@@ -46,9 +47,9 @@ function postmortemData(demo) {
       const cmd = demo ? command(i) : run.commands.get(i) || command(i);
       return {title: local(summary.evidence[i]), cmd, output: run.read(cmd, false).output};
     }),
-    attempts: [...(demo ? summaryPreview?.get(id)?.misses ?? [] : run.misses)].map(i => ({
-      title: local(pair.fixes[i]), feedback: local(issue.feedback[i])
-    })),
+    attempts: [...(demo ? summaryPreview?.get(id)?.misses ?? [] : run.misses)].map(i => i === scale?.index
+      ? {title: local(scale.fix), feedback: local(scale.feedback)}
+      : {title: local(pair.fixes[i]), feedback: local(issue.feedback[i])}),
     fix: local(pair.fixes[issue.fix]),
     change: run.change, checks, restored,
     prevent: local(issue.prevent), docs: issue.docs
@@ -75,6 +76,9 @@ function markdownReport(data) {
   if (data.change) sections.push("```text\n$ " + data.change + "\n```");
   sections.push(...data.checks.flatMap(block),
     "## " + heading('[data-text="pmPrevent"]'), data.prevent, "[" + heading("#pm-docs span") + "](" + data.docs + ")");
+  if (!$("#pm-ledger").hidden) {
+    sections.push("[Prometheus · " + heading("#pm-ledger h3") + "](" + publicSite + "ledger/alert/?lang=" + language + ")");
+  }
   return sections.join("\n\n") + "\n";
 }
 
@@ -91,81 +95,142 @@ function renderProof(item, includeTitle = true) {
   return entry;
 }
 
-function renderReportChart(scene, reset) {
-  const {trace, alert, minutes} = monitorSnapshot({...run, phase: "done"});
-  const chart = {...scene, samples: trace.values};
-  const last = chart.samples.length - 1;
+const pmTrack = $("#pm-track");
+const pmReadout = $("#pm-readout");
+
+function renderReportChart(chart, {alert, change, minutes}, clock) {
+  const last = minutes.length - 1;
   const points = plotPoints(chart.samples);
   pmPlot.querySelector("polyline").setAttribute("points", points);
   pmPlot.querySelector("polygon").setAttribute("points", "0,28 " + points + " 115,28");
   sampleControl.max = last + 1;
-  if (reset) sampleControl.value = sampleControl.max;
-  const stops = [
-    [$("#pm-alert"), alert, text("В момент алерта", "At alert")],
-    [$("#pm-recovery"), last, text("После восстановления", "After recovery")]
-  ];
-  function update() {
-    const i = sampleControl.valueAsNumber - 1;
-    const time = pad(Math.floor(minutes[i] / 60)) + ":" + pad(minutes[i] % 60) + " UTC";
-    showSample(pmPlot, chart, i);
-    $("#pm-sample-time").textContent = time;
-    sampleControl.setAttribute("aria-valuetext", time + " · " + sampleReading(chart, i));
-    for (const [button, point] of stops) button.setAttribute("aria-pressed", String(i === point));
-  }
-  for (const [button, point, label] of stops) {
-    button.querySelector("span").textContent = label;
-    button.querySelector("strong").textContent = sampleReading(chart, point);
-    button.onclick = () => {
-      sampleControl.value = point + 1;
-      update();
-    };
-  }
-  sampleControl.oninput = update;
-  update();
-}
+  const band = $("#pm-window");
+  band.style.left = 100 * alert / last + "%";
+  band.style.width = 100 * (change - alert) / last + "%";
+  const cursor = pmPlot.querySelector(".sample");
+  const time = $("#pm-sample-time");
 
-const pmTrack = $("#pm-track");
-const pmReadout = $("#pm-readout");
-
-function showMoment(index) {
-  pmTrack.style.setProperty("--progress", index / (pmTrack.childElementCount - 1));
-  Array.from(pmReadout.children).forEach((item, i) => item.setAttribute("aria-hidden", String(i !== index)));
+  return function showPoint(point) {
+    const interval = point === null;
+    band.hidden = !interval;
+    cursor.hidden = interval;
+    sampleControl.value = (point ?? alert) + 1;
+    time.textContent = clock(point);
+    if (interval) {
+      // The commands have an order, but no timestamps within the diagnostic window.
+      const start = chart.value.endsWith("min") ? chart.samples[alert] : sampleReading(chart, alert);
+      const bounds = start + " → " + sampleReading(chart, change);
+      const label = text("Диагностика", "Diagnosis");
+      pmPlot.querySelector(".reading-value").textContent = bounds;
+      pmPlot.querySelector(".sample-number").textContent = label;
+      sampleControl.setAttribute("aria-label", chart.measure[language]);
+      sampleControl.setAttribute("aria-valuetext", [label, time.textContent, bounds].join(" · "));
+    } else {
+      showSample(pmPlot, chart, point);
+      sampleControl.setAttribute("aria-valuetext", time.textContent + " · " + sampleReading(chart, point));
+    }
+  };
 }
 
 function renderTimeline(data, scene, reset) {
+  const snapshot = monitorSnapshot({...run, phase: "done"});
+  const {trace, alert, change, minutes} = snapshot;
+  const last = minutes.length - 1;
+  const chart = {...scene, samples: trace.values};
+  const stamp = i => pad(Math.floor(minutes[i] / 60)) + ":" + pad(minutes[i] % 60);
+  const clock = i => (i === null ? stamp(alert) + "–" + stamp(change) : stamp(i)) + " UTC";
+  const showPoint = renderReportChart(chart, snapshot, clock);
   const steps = [
-    {label: text("Алерт", "Alert") + " · " + scene.time + " UTC", title: data.title},
-    ...data.evidence.map((item, i) => ({...item, label: text("Улика ", "Clue ") + pad(i + 1)})),
-    {label: text("Исправление", "Remediation"), title: data.fix, cmd: data.change},
-    ...data.checks.map(check => ({...check, label: !senior ? text("Проверка сервиса", "Recovery check")
+    {label: text("Алерт", "Alert"), title: data.title, point: alert},
+    ...data.evidence.map((item, i) => ({...item, label: text("Улика ", "Clue ") + pad(i + 1), point: null})),
+    {label: text("Исправление", "Remediation"), title: data.fix, cmd: data.change, point: change},
+    ...data.checks.map(check => ({...check, point: last, label: !senior ? text("Проверка сервиса", "Recovery check")
       : check.kind === "cluster" ? "Kubernetes" : "SLI"}))
   ];
+  const fixIndex = data.evidence.length + 1;
+  const stops = [
+    [$("#pm-alert"), 0, text("Алерт", "At alert")],
+    [$("#pm-change"), fixIndex, text("Правка", "Fix")],
+    [$("#pm-recovery"), steps.length - 1, text("Проверка", "Recovery")]
+  ];
   $("#pm-timeline-title").textContent = text("Хронология", "Timeline");
-  const selectedStep = !reset && pmTrack.querySelector(":checked");
-  const index = selectedStep ? Number(selectedStep.value) : steps.length - 1;
+  let selected = reset ? steps.length - 1 : Number(pmTrack.dataset.step);
+  const browsing = !reset && pmTrack.dataset.browsing === "true";
   pmTrack.replaceChildren();
   pmReadout.replaceChildren();
-  steps.forEach(({label, title, cmd}, i) => {
+  const controls = steps.map(({label, title, cmd, point}, i) => {
+    const caption = label + " · " + clock(point);
     const stop = node("label", "pm-stop", pad(i + 1));
-    stop.title = label;
+    stop.title = caption;
     const control = document.createElement("input");
     control.type = "radio";
     control.name = "pm-event";
     control.value = i;
-    control.checked = i === index;
-    control.setAttribute("aria-label", pad(i + 1) + " · " + label);
+    control.setAttribute("aria-label", pad(i + 1) + " · " + caption);
     stop.append(control);
     pmTrack.append(stop);
 
     const item = node("div", "pm-moment");
-    item.append(node("strong", "micro", label), node("p", "", title));
+    item.append(node("strong", "micro", caption), node("p", "", title));
     if (cmd) item.append(node("code", "", cmd));
     pmReadout.append(item);
+    return control;
   });
-  showMoment(index);
+
+  const preview = node("div", "pm-moment pm-inspect");
+  const caption = node("strong", "micro");
+  const reading = node("p", "");
+  const back = node("button", "pm-back");
+  back.type = "button";
+  back.onclick = () => {
+    select(selected);
+    controls[selected].focus({preventScroll: true});
+  };
+  preview.append(caption, reading, back);
+  pmReadout.append(preview);
+
+  function select(index, point = steps[index].point) {
+    const manual = index === null;
+    if (manual) {
+      caption.textContent = (point < alert ? text("До алерта", "Before alert") : text("После правки", "After fix")) + " · " + clock(point);
+      reading.textContent = chart.measure[language] + " · " + sampleReading(chart, point);
+      back.textContent = "↩ " + text("К шагу ", "Back to step ") + pad(selected + 1);
+    } else {
+      selected = index;
+      pmTrack.dataset.step = index;
+    }
+    pmTrack.dataset.browsing = manual;
+    const progress = manual ? (point < alert ? 0 : fixIndex) : index;
+    pmTrack.style.setProperty("--progress", progress / (steps.length - 1));
+    controls.forEach((control, i) => { control.checked = i === index; });
+    Array.from(pmReadout.children).forEach((item, i) =>
+      item.setAttribute("aria-hidden", String(i !== (index ?? steps.length))));
+    const milestone = index > fixIndex ? steps.length - 1 : index;
+    for (const [button, step] of stops) button.setAttribute("aria-pressed", String(milestone === step));
+    showPoint(point);
+  }
+
+  for (const [button, step, label] of stops) {
+    const {point} = steps[step];
+    button.querySelector("span").textContent = label;
+    button.querySelector("strong").textContent = sampleReading(chart, point);
+    button.querySelector("time").textContent = stamp(point);
+    button.onclick = () => select(step);
+  }
+  pmTrack.onchange = event => select(Number(event.target.value));
+  function inspectSample() {
+    const point = sampleControl.valueAsNumber - 1;
+    if (point === alert) select(0);
+    else if (point === last) select(steps.length - 1);
+    else if (point === change) select(fixIndex);
+    else select(null, point);
+  }
+  sampleControl.oninput = inspectSample;
+  sampleControl.onclick = () => { if (!$("#pm-window").hidden) inspectSample(); };
+  if (browsing) inspectSample();
+  else select(selected);
 }
 
-pmTrack.addEventListener("change", event => showMoment(Number(event.target.value)));
 if (window.IntersectionObserver) {
   const observeTrack = new IntersectionObserver(([entry]) => {
     pmTrack.classList.toggle("in-view", entry.isIntersecting);
@@ -210,6 +275,7 @@ function renderDatabasePath(changed) {
 function renderPostmortem() {
   const demo = view === "postmortem" && (run.id === exampleId || Boolean(summaryPreview));
   pm.hidden = interview ? !interview.reason || view !== "postmortem" || run.phase !== "done" : run.phase !== "done" && !demo;
+  $("#pm-ledger").hidden = pm.hidden || run.pair.id !== "ledger" || Boolean(interview || challenge);
   if (pm.hidden) {
     pm.removeAttribute("data-shift");
     $("#pm-save").removeAttribute("href");
@@ -242,7 +308,6 @@ function renderPostmortem() {
   set("#pm-sev", scene.severity);
   set(".measure", scene.measure[language]);
   set(".normal", entries[selected].querySelector(".normal").textContent);
-  renderReportChart(scene, changed);
   set("#pm-headline", data.headline);
   set("#pm-cause", data.cause);
   renderDatabasePath(changed);
@@ -250,6 +315,14 @@ function renderPostmortem() {
   set("#pm-restored", data.restored);
   set("#pm-prevent", data.prevent);
   $("#pm-docs").href = data.docs;
+  if (!$("#pm-ledger").hidden) {
+    set("#pm-ledger h3", text("Две ночи. Один алерт.", "Two nights. One alert."));
+    set("#pm-ledger p", text("Сравни сигналы обеих ночей и проверь правило на 60 точках.",
+      "Compare both nights and test a rule on 60 samples."));
+    set("#pm-lab-open", text("Проверить правило ↗", "Test a rule ↗"));
+    set("#pm-lab-files", text("Задание на GitHub ↗", "Exercise on GitHub ↗"));
+    $("#pm-lab-open").href = "ledger/alert/index.html?lang=" + language;
+  }
   $("#pm-evidence .pm-output").replaceChildren(...data.evidence.map(item => renderProof(item)));
   $("#pm-check .pm-output").replaceChildren(...data.checks.map(item => renderProof(item, senior)));
   if (data.change) $("#pm-check .pm-output").prepend(promptLine(data.change));

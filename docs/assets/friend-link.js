@@ -2,7 +2,9 @@
 
 const friendLink = (() => {
   const version = "1";
-  const fields = ["mode", "v", "case", "day", "par", "points", "lang"];
+  const fields = ["mode", "v", "case", "day", "par", "points", "lang", "round"];
+  const validRound = value => typeof value === "string" && /^[a-f0-9]{12}$/.test(value);
+  const perfect = spec => spec.points === 100 && spec.par === 5;
 
   function parse(url) {
     const query = url.searchParams;
@@ -19,20 +21,24 @@ const friendLink = (() => {
     const points = score === null ? null : Number(score);
     // Two clues, one change, two checks and one command per distinct wrong fix.
     if (par < 5 + (100 - (points ?? 100)) / 20) return null;
-    return {id, day, par, points};
+    const round = query.get("round");
+    if (round !== null && !validRound(round)) return null;
+    return round ? {id, day, par, points, round} : {id, day, par, points};
   }
 
-  function url(base, {id, day, par, points}, lang) {
+  function url(base, {id, day, par, points, round}, lang) {
     const link = new URL(base);
     link.username = link.password = link.hash = "";
     link.search = new URLSearchParams({mode: "friend", v: version, case: id, day, par});
     if (points != null) link.searchParams.set("points", points);
+    if (round) link.searchParams.set("round", round);
     if (lang === "ru" || lang === "en") link.searchParams.set("lang", lang);
     return link;
   }
 
-  function key({id, day, par, points}) {
-    return ["v" + version, day, id, par, points ?? "-"].join(":");
+  function key({id, day, par, points, round}) {
+    const base = ["v" + version, day, id, par, points ?? "-"].join(":");
+    return round ? base + ":" + round : base;
   }
 
   function outcome(spec, points, commands) {
@@ -41,5 +47,5 @@ const friendLink = (() => {
     return lead > 0 ? "win" : lead < 0 ? "loss" : "draw";
   }
 
-  return {parse, url, key, outcome};
+  return {parse, url, key, outcome, validRound, perfect};
 })();

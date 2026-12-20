@@ -5,6 +5,7 @@
   "license": "MIT",
   "scripts": {
     "incidents": "bun scripts/incidents.mjs",
+    "preview": "bun scripts/incidents.mjs --preview",
     "build": "bun scripts/incidents.mjs && tailwindcss -i src/input.css -o docs/assets/style.css --minify",
     "watch": "tailwindcss -i src/input.css -o docs/assets/style.css --watch"
   },

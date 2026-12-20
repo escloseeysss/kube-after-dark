@@ -19,6 +19,12 @@ pass: api.example.test:443 verify=OK days_left=89
 restored:
   en: The public endpoint serves a valid certificate for another 89 days.
   ru: На внешнем адресе сертификат действителен ещё 89 дней.
+decoy:
+  en: Restart the ingress controller to reload the TLS certificate.
+  ru: Перезапустить ingress-контроллер для перечитывания сертификата.
+feedback:
+  en: The controller will reload the same expired certificate from the configured Secret.
+  ru: Контроллер снова загрузит из указанного Secret тот же просроченный сертификат.
 scale:
   en: Adding TLS monitors cannot change the certificate served by the ingress.
   ru: Новые пробы TLS не заменят сертификат на входе.
@@ -31,6 +37,9 @@ nights:
     healthy: "Type: HTTP-01\nState: valid\nDomain: api.example.test"
     fault: "Type: HTTP-01\nState: pending\nReason: HTTP self-check returned 404\nIngress class: internal"
     log: "acme path returned 404 on public edge, api-live expired"
+    recoveryLog: |-
+      http01 domain=api.example.test state=valid
+      certificate renewed secret=api-live
     signal: challenge_pending
     key: solver.ingressClassName
     broken: internal
@@ -63,6 +72,9 @@ nights:
     healthy: "Name: api\nIngress Class: public\nTLS: api-live terminates api.example.test"
     fault: "Name: api\nIngress Class: public\nTLS: api-old terminates api.example.test"
     log: "api-old serial=11 expired, api-live serial=42 valid"
+    recoveryLog: |-
+      ingress=api tls.secret=api-live
+      api.example.test serving serial=42
     signal: stale_secret
     key: ingress.secretName
     broken: api-old

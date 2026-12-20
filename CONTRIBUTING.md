@@ -1,37 +1,51 @@
 # One alert, two causes
 
-[Suggest an incident pair](https://github.com/escloseeysss/kube-after-dark/issues/new?template=incident-pair.yml) or build a playable example. Use fictional names, data and logs. Keep private infrastructure details and credentials out of submissions.
+[Open the workshop](https://escloseeysss.github.io/kube-after-dark/community/) to play a pair or [suggest an idea without code](https://github.com/escloseeysss/kube-after-dark/issues/new?template=incident-pair.yml). All you need is the shared alert and a cause for each night. Use fictional data. Leave out production logs, private addresses and secrets.
 
-## Example issue
+## First pair
 
-**Alert** — At 06:00 UTC finance is missing the 05:55 settlement file. The watcher pods are Ready on both nights.
+**A worker Pod has been Pending for 10 minutes.** Both nights begin with the same alert. The dispatcher is healthy. Inspect the worker's scheduling events.
 
-**Night 1** — `kubectl describe cronjob export` shows `Suspend: True`. The watcher logged a skipped tick. Resume scheduling within the missed-start deadline.
+| Night | Evidence | Fix |
+| --- | --- | --- |
+| 01 | `FailedScheduling`, `Insufficient cpu`. The worker requests 8 CPUs. Every eligible node has 4 allocatable. | Restore the workload's verified 2 CPU request. |
+| 02 | `FailedScheduling`, `untolerated taint {dedicated: jobs}`. The request fits the designated pool. | Restore the approved toleration for this worker on the jobs pool. |
 
-**Night 2** — The schedule is enabled. `kubectl get jobs` shows the 05:50 Job is still running. The upload succeeded but cleanup stalled. With `Forbid`, a new run cannot overlap the old one. Verify the previous upload before releasing the blocked run. Reconcile only the missing time slot.
+**Recovery** — Verify the worker is scheduled, becomes Ready and processes a test job exactly once. [Draft this issue](https://github.com/escloseeysss/kube-after-dark/issues/new?template=incident-pair.yml) or see [a complete CronJob pair](incidents/report.yaml).
 
-**Proof** — The new Job completed, the latest file is for 05:55 and there is exactly one copy with a valid checksum. The Helm recovery hook and the probe are simulated for this exercise.
+## Build a pair
 
-[Playable YAML](incidents/report.yaml) · [CronJob scheduling](https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/) · [Evidence tests](tests/community.test.cjs)
+From the repository root with Bun 1.4.4, choose an unused ID of 2–11 lowercase letters or digits starting with a letter. Replace `cache` throughout.
 
-## Add a pair
+```sh
+bun run incidents --new cache
+bun run preview cache
+```
 
-1. Run `bun run incidents --new cache` with a short, unused service ID. It copies the example to `incidents/cache.yaml` with the next two tickets. Keep published IDs, ticket numbers and evidence order stable.
-2. Replace the example in English and Russian. Use one alert, two different read-only commands and a distinct reason for each failure. Pick a terrain from `checkout`, `worker`, `rollout` or `ledger`.
-3. Each night supplies a `cmd`, healthy and faulty terminal output, a matching service log, a unique metric suffix, a Helm `section.field` and two values written as strings. Set `after` when the recovered output differs from the healthy baseline. Use a primary HTTPS source for `docs`. Keep command output within 76 columns.
-4. Set `fail` and `pass` to concrete end-to-end checks. The generator adds shared pod status, service logs, events, a simulated `probe`, charts, interview questions and translated feedback. The second night must require different evidence and a different fix.
-5. Run `bun run incidents`. Open `docs/index.html?lang=en#cache-1` through a local server or navigate in the journal. Play both nights in Practice and Senior. Check the mobile layout and recovery in both languages.
-6. Submit the YAML and generated `docs/assets/community.js` together in a pull request. Run the tests below. New pairs join the journal immediately. Daily rotations are versioned separately to preserve old links.
+1. Edit `incidents/cache.yaml`. The starter is a playable copy of the CronJob pair. Replace its story, commands and evidence in both languages.
+2. Open [the local workshop](http://127.0.0.1:8080/community/?pair=cache&lang=en) and choose **Reload YAML** after saving. It compiles in memory and identifies invalid fields. Set `PORT` to change the port. [Night 1](http://127.0.0.1:8080/?lang=en#cache-1) and [Night 2](http://127.0.0.1:8080/?lang=en#cache-2) open directly in Practice.
+3. Test both nights in Practice and Senior DevOps, in English and Russian. Check the clues, wrong answers, fix and recovery on a narrow screen. Restart an earlier attempt before retesting.
+4. Run `bun run incidents` and the checks below. Submit your YAML and the generated `docs/assets/community.js` together in one pull request. The journal picks up both nights automatically. Daily rotations are versioned separately.
+
+### YAML checklist
+
+- Use one shared alert. For each night provide a distinct read-only `cmd` without `kubectl`, `healthy` and `fault` output (2–10 lines, 76 columns), a matching log and a unique metric suffix. Set `after` if recovered output differs from the baseline.
+- Use a different Helm `section.field` per night with quoted `broken` and `desired` values. Provide a plausible wrong Practice fix (`decoy`) and its `feedback`. Explain separately in `scale` why extra replicas would fail.
+- Write one or two service events in `recoveryLog`, up to 62 columns each. Timestamps are automatic. Reserve `fail` and `pass` for the end-to-end probe.
+- Choose `checkout`, `worker`, `rollout` or `ledger` for `terrain`. For `docs` use an HTTPS path on exactly `kubernetes.io`, `cert-manager.io`, `argo-cd.readthedocs.io`, `prometheus.io` or `developer.hashicorp.com`.
+
+### Ticket conflicts
+
+Keep published IDs, tickets and evidence order stable. If two branches claim the same ticket, bring in the latest YAML from `main`. Keep both source files. For an incoming pair named `queue`, run `bun run incidents --renumber queue`. This assigns the next free pair to the incoming YAML and regenerates `docs/assets/community.js`, replacing any conflict markers there. Review the diff and rerun the checks. Never renumber a published pair.
 
 ## Development
 
 ```sh
-bun install --frozen-lockfile --ignore-scripts
-bun --bun run build
 bun run incidents --check
+bun test scripts/incidents.test.mjs
 npm ci --prefix tests --ignore-scripts
 node --test tests/*.test.cjs
 node tests/browser.mjs
 ```
 
-Use Bun with `Bun.YAML` support and Node 24. Browser checks need Chrome. GitHub Pages serves `docs/` from `main`. Keep the checked-in stylesheet and generated scenarios in sync. Run `python3 -m http.server 8080 --bind 127.0.0.1 --directory docs` for a local preview.
+Use Node 24 and Chrome for browser checks. For CSS changes, run `bun install --frozen-lockfile --ignore-scripts` then `bun --bun run build`. GitHub Pages serves `docs/` from `main`.

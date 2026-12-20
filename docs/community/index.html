@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Incident workshop — Kube After Dark</title>
+  <meta name="description" content="Try both nights of a community Kubernetes incident. Draft an idea or preview your own bilingual YAML pair in Practice and Senior DevOps.">
+  <link rel="icon" href="../assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script defer src="../assets/game.js"></script>
+  <script defer src="../assets/community.js"></script>
+  <script defer src="../assets/workshop.js"></script>
+</head>
+<body class="bg-ink text-paper font-display antialiased">
+  <main class="alert-lab workshop">
+    <header>
+      <a class="wordmark inline-flex items-center gap-2 font-bold" id="home" href="../index.html">
+        <img src="../assets/mark.svg" alt="" width="34" height="34">Kube After Dark
+      </a>
+      <div class="lab-nav">
+        <a class="return-log" href="../index.html#journal">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M18 10H2m7-7-7 7 7 7"/></svg>
+          <span data-copy="log">Incident log</span>
+        </a>
+        <div class="langs flex items-center font-mono" role="group" aria-label="Language">
+          <button type="button" lang="ru" data-lang="ru" aria-label="Русский">RU</button>
+          <span aria-hidden="true">/</span>
+          <button type="button" lang="en" data-lang="en" aria-label="English">EN</button>
+        </div>
+      </div>
+    </header>
+    <div class="lab-row workshop-hero">
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <section class="lab-brief">
+        <p class="micro lab-kicker" id="status"></p>
+        <h1><span data-copy="first">Incident</span><br><span data-copy="second">workshop</span><i>.</i></h1>
+        <p data-copy="intro">One alert, two root causes. Play both nights or build a pair of your own.</p>
+        <div class="workshop-actions">
+          <a href="#idea" id="pitch"><span data-copy="pitch">Suggest an idea</span>
+            <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3.5 3.5 13 13m0-11v11h-11"/></svg>
+          </a>
+          <a href="#build" id="author">
+            <svg viewBox="0 0 22 20" width="22" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 5-5 5 5 5M16 5l5 5-5 5M13 2 9 18"/></svg>
+            <span data-copy="author">Write YAML</span>
+          </a>
+        </div>
+      </section>
+      <section class="bench" aria-labelledby="pair-label">
+        <div class="bench-tools">
+          <label class="pair-file">
+            <svg viewBox="0 0 20 22" width="18" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 2h9l5 5v13H3zM12 2v6h5M6 12h8M6 16h5"/></svg>
+            <span class="sr-only" id="pair-label" data-copy="pair">YAML file</span>
+            <span class="file-dir font-mono" aria-hidden="true">incidents/</span>
+            <select class="font-mono" id="pair"></select>
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m3 5.5 5 5 5-5"/></svg>
+          </label>
+          <button id="reload" type="button" hidden><span aria-hidden="true">↻</span> <span data-copy="reload" aria-live="polite">Reload YAML</span></button>
+          <div class="pair-nav">
+            <button type="button" id="prev-pair" aria-label="Previous case"><svg viewBox="0 0 20 20" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M18 10H2m7-7-7 7 7 7"/></svg></button>
+            <span class="micro" id="count"><b></b><span aria-hidden="true"> / </span><span></span></span>
+            <button type="button" id="next-pair" aria-label="Next case"><svg viewBox="0 0 20 20" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 10h16m-7-7 7 7-7 7"/></svg></button>
+          </div>
+        </div>
+        <div id="failure" role="alert" hidden>
+          <h2 data-copy="error">Check your YAML</h2>
+          <pre></pre>
+          <p data-copy="retry">Save the corrected file and reload the preview.</p>
+        </div>
+        <div id="playable" hidden>
+          <div class="draft-landscape">
+            <div class="case-copy">
+              <div class="micro" id="meta">
+                <span id="case-severity"></span>
+                <time id="case-time"></time>
+                <span id="case-ns"></span>
+              </div>
+              <h2 id="pair-title" aria-live="polite"></h2>
+              <p id="alert"></p>
+              <div class="case-signal">
+                <div class="signal-plot">
+                  <svg viewBox="0 0 120 32" preserveAspectRatio="none" fill="none" aria-hidden="true">
+                    <path class="zero-line" stroke="currentColor" stroke-width="1.6"/>
+                    <path class="signal-bars" stroke="currentColor" stroke-width="3"/>
+                  </svg>
+                  <i aria-hidden="true"></i>
+                  <input type="range" min="1" step="1" id="reading-index" aria-labelledby="measure">
+                </div>
+                <span class="signal-description">
+                  <span id="measure"></span>
+                  <span class="sample-tip" aria-hidden="true"></span>
+                </span>
+                <strong id="reading"></strong>
+              </div>
+            </div>
+            <svg class="cluster-art" viewBox="0 0 400 350" aria-hidden="true" fill="none">
+              <defs>
+                <linearGradient id="face-top" x2=".9" y2="1">
+                  <stop stop-color="#717178"/><stop offset=".66" stop-color="#414148"/><stop offset="1" stop-color="#2c2c31"/>
+                </linearGradient>
+                <linearGradient id="face-left" x2=".2" y2="1">
+                  <stop stop-color="#434349"/><stop offset="1" stop-color="#121215"/>
+                </linearGradient>
+                <pattern id="hatch" width="3" height="5" patternUnits="userSpaceOnUse" patternTransform="skewY(-29)">
+                  <path d="M0 0v5" stroke="#dadade" stroke-opacity=".13"/>
+                </pattern>
+                <pattern id="perforations" width="8" height="4.4" patternUnits="userSpaceOnUse">
+                  <path d="M2 1h1m3 2.2h1" stroke="#f4f4f5" stroke-opacity=".46"/>
+                </pattern>
+                <g id="module-shell" stroke-width=".9" stroke-linejoin="round">
+                  <path d="m-34 0 34 18.7v35L-34 35z" fill="var(--left, url(#face-left))" stroke="var(--edge,#939398)"/>
+                  <path d="m34 0-34 18.7v35L34 35z" fill="var(--right,#131316)" stroke="var(--edge,#7a7a83)"/>
+                  <path d="m34 0-34 18.7v35L34 35z" fill="url(#hatch)"/>
+                  <path d="M-34 0 0-18.7 34 0 0 18.7Z" fill="var(--top,url(#face-top))" stroke="var(--edge,#e4e4e7)"/>
+                  <path d="M-31 0 0-17 31 0 0 17Z" fill="url(#perforations)"/>
+                  <path d="m-29 31 9 5m-9-8 9 5m-9-8 9 5" stroke="var(--slot,#939399)"/>
+                  <path d="M0 18.7v35" stroke="var(--edge,#cdcdcf)"/>
+                  <path d="m4 20 26-14M4 47l26-14" stroke="#000" stroke-opacity=".48" stroke-width="2"/>
+                  <path d="m20 38 4-2.2m2-1.1 4-2.2" stroke="var(--slot,#dadade)" stroke-width="1.4"/>
+                  <path d="M-32 4l30 16.5v29" stroke="white" stroke-opacity=".12"/>
+                </g>
+                <linearGradient id="axis-fade">
+                  <stop stop-color="white" stop-opacity="0"/><stop offset=".33" stop-color="white"/>
+                  <stop offset=".72" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+                </linearGradient>
+                <mask id="projection-mask" maskUnits="userSpaceOnUse" x="-40" y="0" width="480" height="390">
+                  <rect x="-40" y="0" width="480" height="390" fill="url(#axis-fade)"/>
+                </mask>
+                <g id="axis">
+                  <path d="M-30 0H430M-30 42H430M-30 84H430M-30 126H430M-30 168H430" stroke="#92929a" stroke-width=".7" opacity=".4"/>
+                </g>
+              </defs>
+              <g stroke="#b9b9c3" stroke-width=".7" mask="url(#projection-mask)">
+                <use href="#axis" transform="matrix(1 .55 -1 .55 200 125)"/>
+                <use href="#axis" transform="matrix(-1 .55 1 .55 200 125)"/>
+                <path opacity=".5" stroke-dasharray="3 4" d="M200 0v350M44 73v206m312-206v206M8 174 200 68l192 106"/>
+                <path d="M36 93h16m-8-8v16m304-8h16m-8-8v16M36 255h16m-8-8v16m304-8h16m-8-8v16"/>
+              </g>
+              <path d="M29 130v-14h14m314 0h14v14M29 240v14h14m314 0h14v-14" stroke="#aaaab5" stroke-opacity=".68"/>
+              <g id="modules"></g>
+              <g id="fault-marker">
+                <g stroke="currentColor" stroke-width="1.25" stroke-dasharray="3 3">
+                  <path d="M-34 0v-74M0 18v-58M34 0v-74"/>
+                </g>
+                <g class="fault-block">
+                  <use href="#module-shell"/>
+                  <path d="m0-8 15 8L0 8-15 0Zm0 4-7 4 7 4 7-4Z" fill="#261306" fill-rule="evenodd"/>
+                </g>
+              </g>
+              <g class="module-label">
+                <path stroke="currentColor" stroke-width="1.1"/>
+                <rect width="5" height="5" fill="currentColor"/>
+                <text y="21" fill="currentColor"/>
+              </g>
+            </svg>
+          </div>
+          <div class="test-mode" role="group" aria-labelledby="mode-title">
+            <span class="micro" id="mode-title" data-copy="test">Play mode</span>
+            <button type="button" data-mode="practice" data-copy="practice">Practice</button>
+            <button type="button" data-mode="senior">Senior DevOps</button>
+          </div>
+          <a class="trial" target="_blank" rel="noopener">
+            <svg class="phase" viewBox="0 0 28 28" width="26" height="26" fill="none" aria-hidden="true">
+              <circle cx="14" cy="14" r="11" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="1.5 2"/>
+              <path d="M14 3A11 11 0 1 0 14 25C4 19 4 9 14 3Z" fill="currentColor"/>
+              <path d="M20 2v6m-3-3h6" stroke="currentColor" stroke-width="1.2"/>
+            </svg>
+            <strong data-copy="one">Night 01</strong><span class="micro"></span><code></code>
+            <svg class="trial-arrow" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 17 17 3M5 3h12v12"/></svg>
+          </a>
+          <a class="trial" target="_blank" rel="noopener">
+            <svg class="phase" viewBox="0 0 28 28" width="26" height="26" fill="none" aria-hidden="true">
+              <circle cx="14" cy="14" r="11" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="1.5 2"/>
+              <path d="M14 3a11 11 0 1 0 0 22c9-4 9-18 0-22Z" fill="currentColor"/>
+              <path d="M20 2v6m-3-3h6" stroke="currentColor" stroke-width="1.2"/>
+            </svg>
+            <strong data-copy="two">Night 02</strong><span class="micro"></span><code></code>
+            <svg class="trial-arrow" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 17 17 3M5 3h12v12"/></svg>
+          </a>
+        </div>
+      </section>
+    </div>
+    <section class="lab-row" id="contribute" tabindex="-1" aria-labelledby="draft-title">
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div class="draft-side">
+        <p class="micro" data-copy="step">Contribution path</p>
+        <h2 id="draft-title" data-copy="create">Your incident</h2>
+        <div class="draft-path">
+          <button type="button" aria-controls="idea" data-path="idea"><span class="font-mono">01</span><span data-copy="idea">Idea without code</span></button>
+          <button type="button" aria-controls="build" data-path="build"><span class="font-mono">02</span><span data-copy="build">Playable YAML</span></button>
+        </div>
+        <p id="explanation"></p>
+        <a class="guide-link" href="https://github.com/escloseeysss/kube-after-dark/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">CONTRIBUTING.md ↗</a>
+      </div>
+      <div class="draft-editor">
+        <form id="idea" action="https://github.com/escloseeysss/kube-after-dark/issues/new" method="get" target="_blank" rel="noopener">
+          <input type="hidden" name="title">
+          <input type="hidden" name="template" value="incident-pair.yml">
+          <div class="draft-head">
+            <h3 class="micro">
+              <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="8"/><circle cx="10" cy="10" r="2" fill="currentColor" stroke="none"/></svg>
+              <span data-copy="draft">Issue draft</span>
+            </h3>
+            <button type="button" id="load-example" data-copy="sample">Insert example</button>
+          </div>
+          <label><span data-copy="alert">Shared alert</span><textarea name="alert" rows="1" maxlength="115" required></textarea><small aria-hidden="true"></small></label>
+          <label><span data-copy="causes">Two causes</span><textarea name="causes" rows="2" maxlength="300" required></textarea><small aria-hidden="true"></small></label>
+          <label><span data-copy="clues">Clues (optional)</span><textarea name="clues" rows="2" maxlength="300"></textarea><small aria-hidden="true"></small></label>
+          <label><span data-copy="recovery">Recovery (optional)</span><textarea name="recovery" rows="1" maxlength="150"></textarea><small aria-hidden="true"></small></label>
+          <p data-copy="privacy">Use fictional data. GitHub opens a draft for you to review before posting.</p>
+          <div class="draft-actions">
+            <button type="submit" data-copy="send">Open in GitHub ↗</button>
+            <button type="button" id="copy">
+              <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M7 7h11v11H7zM3 14H2V2h12v1"/></svg>
+              <span data-copy="copy">Copy Markdown</span>
+            </button>
+            <span id="copied" role="status"></span>
+          </div>
+          <textarea id="manual" aria-label="Markdown" readonly hidden rows="6"></textarea>
+        </form>
+        <div id="build" hidden>
+          <div class="draft-head"><h3 class="micro">Bun / YAML</h3><span class="micro" data-copy="repo">Repo root</span></div>
+          <label><span data-copy="service">Service ID</span><input id="service" class="font-mono" aria-describedby="id-error" value="cache" autocomplete="off" spellcheck="false"></label>
+          <p id="id-error" role="status"></p>
+          <div id="steps">
+            <p data-copy="new">Create a playable copy of the CronJob example.</p>
+            <div class="cli-line"><pre id="create-cmd"></pre><button type="button" aria-controls="create-cmd"></button></div>
+            <p id="edit"></p>
+            <div class="cli-line"><pre id="preview-cmd"></pre><button type="button" aria-controls="preview-cmd"></button></div>
+            <p data-copy="finish">Play both nights in both modes and languages. Generate the file and include it with your YAML in one pull request.</p>
+            <div class="cli-line"><pre id="check-cmd">bun run incidents
+bun run incidents --check</pre><button type="button" aria-controls="check-cmd"></button></div>
+            <span role="status" id="cli-status"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <footer class="lab-row">
+      <span class="junctions" aria-hidden="true"><i></i><i></i><i></i></span>
+      <a id="back" class="lab-back" href="../index.html#journal" data-copy="journal">← Incident log</a>
+      <a class="lab-files font-mono" href="https://github.com/escloseeysss/kube-after-dark/blob/main/incidents/report.yaml" target="_blank" rel="noopener">incidents/report.yaml ↗</a>
+    </footer>
+  </main>
+</body>
+</html>

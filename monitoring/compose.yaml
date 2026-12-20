@@ -37,6 +37,7 @@ services:
       - --storage.tsdb.path=/prometheus
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./challenges/ledger/solution/alerts.yml:/etc/prometheus/challenges/ledger/solution/alerts.yml:ro
       - samples:/prometheus
     ports:
       - "127.0.0.1:9095:9090"

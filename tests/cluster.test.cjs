@@ -81,6 +81,54 @@ test("healthy checkout pods alone do not prove that the gateway can reach them",
   }
 });
 
+test("Checkout EndpointSlices distinguish a missing backend from a wrong target port", () => {
+  const label = "kubernetes.io/service-name=checkout";
+  for (const language of ["ru", "en"]) assert.ok(context.clusterGuide(checkout)[language].includes(label));
+  for (const index of [0, 1]) {
+    const inspect = command(checkout, index);
+    const get = "kubectl -n shop get endpointslices -l " + label;
+    const slice = inspect(get);
+    assert.match(slice.output, /NAME +ADDRESSTYPE +PORTS +ENDPOINTS +AGE/);
+    assert.match(slice.output, index ? /IPv4 +8081 +10\.2\.1\.7,10\.2\.2\.8,10\.2\.3\.9/ : /IPv4 +<unset> +<none>/);
+    assert.equal(slice.check, index ? 1 : undefined);
+    for (const alias of ["get endpointslice", "k get endpointslices.discovery.k8s.io --selector=" + label,
+      "get -l=" + label + " endpointslice -nshop"]) assert.deepEqual(inspect(alias), slice, alias);
+    for (const phase of ["verify", "done"]) {
+      const verify = command(checkout, index, phase);
+      assert.match(verify(get).output, index ? /8080 +10\.2\.1\.7/ : /8081 +10\.2\.1\.7/);
+      assert.equal(verify(get).check, verify("k get ep checkout").check);
+      const missing = verify("k get endpointslices -l kubernetes.io/service-name=checkout-api");
+      assert.match(missing.output, /No resources found in shop/);
+      assert.equal(missing.check, undefined);
+    }
+    for (const invalid of [get + " -n shop", "k get endpointslices -n jobs", get + " -A",
+      get + " --selector=" + label, get + " | cat", "get endpointslice -l app=checkout"]) {
+      assert.equal(inspect(invalid), null, invalid);
+    }
+  }
+});
+
+test("Ledger EndpointSlices filter by Service and never replace a successful database probe", () => {
+  const get = "k get endpointslices -l kubernetes.io/service-name=";
+  for (const index of [0, 1]) {
+    for (const phase of ["inspect", "verify", "done"]) {
+      const read = command(ledger, index, phase);
+      const all = read("k get endpointslices");
+      const postgres = read(get + "postgres");
+      const app = read(get + "ledger");
+      assert.match(postgres.output, /postgres-[\w]+ +IPv4 +5432 +10\.2\.4\.10/);
+      assert.doesNotMatch(postgres.output, /ledger/);
+      assert.match(app.output, /ledger-[\w]+ +IPv4 +8080 +10\.2\.1\.7,10\.2\.2\.8,10\.2\.3\.9/);
+      assert.doesNotMatch(app.output, /postgres/);
+      assert.equal(all.output, app.output + "\n" + postgres.output.split("\n")[1]);
+      assert.equal(postgres.check, phase === "inspect" ? 1 : undefined);
+      assert.equal(all.check, postgres.check);
+      assert.equal(app.check, undefined);
+      assert.equal(read(get + "postgre").check, undefined);
+    }
+  }
+});
+
 test("both worker pods and deployment logs allow investigation without guessing a pod suffix", () => {
   for (const index of [0, 1]) {
     const inspect = command(worker, index);

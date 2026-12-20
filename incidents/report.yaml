@@ -21,6 +21,12 @@ pass: |-
 restored:
   en: Job complete. One file for 05:55, all 924 rows, checksum valid.
   ru: Job завершилась. За 05:55 ровно один файл, все 924 строки и верная контрольная сумма.
+decoy:
+  en: Raise the retry limit on the export Job.
+  ru: Увеличить лимит повторных попыток у Job экспорта.
+feedback:
+  en: Retries only help failed Jobs. No Job started for 05:55.
+  ru: Повторы помогут при ошибке Job. За 05:55 задание даже не стартовало.
 scale:
   en: Scaling the file watcher cannot start a scheduled Job.
   ru: Реплики наблюдателя не запускают задания CronJob.
@@ -33,6 +39,9 @@ nights:
     healthy: "Schedule: 50,55 * * * *\nSuspend: False\nConcurrency Policy: Forbid\nStarting Deadline Seconds: 600"
     fault: "Schedule: 50,55 * * * *\nSuspend: True\nConcurrency Policy: Forbid\nStarting Deadline Seconds: 600"
     log: tick=05:55 skipped reason=Suspended
+    recoveryLog: |-
+      cronjob=export suspend=false
+      tick=05:55 job=export-0555 phase=Complete
     signal: suspended
     key: cron.suspend
     broken: "true"
@@ -66,6 +75,9 @@ nights:
     after: "NAME           STATUS     COMPLETIONS   AGE\nexport-0555    Complete   1/1           1m"
     fault: "NAME           STATUS     COMPLETIONS   AGE\nexport-0550    Running    0/1           10m"
     log: "05:55 Forbid export-0550 upload done, cleanup hung"
+    recoveryLog: |-
+      job=export-0550 cleanup finished
+      tick=05:55 job=export-0555 reconciled once
     signal: overlap_blocked
     key: recovery.reconcileStuckJob
     broken: "false"

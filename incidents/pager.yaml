@@ -19,6 +19,12 @@ pass: Watchdog severity=critical receiver=oncall ack=202
 restored:
   en: The on-call receiver acknowledged the synthetic page.
   ru: Получатель oncall подтвердил тестовое уведомление.
+decoy:
+  en: Shorten group_wait for critical alerts to five seconds.
+  ru: Сократить group_wait для критических алертов до пяти секунд.
+feedback:
+  en: Alertmanager already tried delivery. A shorter wait only changes when the first notification goes out.
+  ru: Alertmanager уже пробовал отправить уведомление. group_wait меняет лишь время первой отправки.
 scale:
   en: More alert probes still use the same routing tree.
   ru: Дополнительные пробы пойдут по тому же дереву маршрутов.
@@ -31,6 +37,9 @@ nights:
     healthy: "default: archive\nmatch: severity=critical\nreceiver: oncall"
     fault: "default: archive\nmatch: severity=crit\nreceiver: oncall"
     log: Watchdog severity=critical matched fallback receiver=archive
+    recoveryLog: |-
+      Watchdog severity=critical matched receiver=oncall
+      receiver=oncall notification delivered
     signal: route_fallback
     key: route.severity
     broken: crit
@@ -64,6 +73,9 @@ nights:
     after: "level=info receiver=oncall\nPOST /v2/notify: HTTP 202"
     fault: "level=warn receiver=oncall\nPOST /v1/notify: HTTP 404"
     log: "Watchdog receiver=oncall URL=/v1/notify, expected /v2/notify"
+    recoveryLog: |-
+      Watchdog receiver=oncall path=/v2/notify
+      receiver=oncall notification delivered
     signal: webhook_error
     key: oncall.path
     broken: /v1/notify

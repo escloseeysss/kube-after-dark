@@ -16,6 +16,18 @@ let progressKey = "kad:shift:v1:";
 const savedLines = 100;
 let canSave = true;
 
+const monitorViews = new Map();
+function monitorKey(id) {
+  const attempt = daily?.day ?? interview?.startedAt ?? "";
+  return progressKey + "monitor:" + id + ":" + attempt;
+}
+
+function forgetMonitor(id) {
+  const key = monitorKey(id);
+  monitorViews.delete(key);
+  try { sessionStorage.removeItem(key); } catch {}
+}
+
 function selectMode(mode, pinned = "", version) {
   if (run && mode === activeMode && !handoff) {
     if (friend && friendLink.key(friend) === friendLink.key(pinned)) return slotById(friend.id);
@@ -87,6 +99,23 @@ function storeProgress(id, value) {
   }
 }
 
+function validPracticeOrder(order, pair) {
+  return validOrder(order?.checks, pair.commands.length) && order.checks[0] === 0 &&
+    validOrder(order.fixes, pair.fixes.length);
+}
+
+// Before any action the layout belongs only to this tab, not the saved shift.
+function initialPracticeOrder(shift) {
+  const key = progressKey + "order:" + shift.id;
+  try {
+    const order = JSON.parse(sessionStorage.getItem(key));
+    if (validPracticeOrder(order, shift.pair)) return order;
+  } catch { /* Storage may be unavailable for local files. */ }
+  const order = practiceOrder(shift.pair);
+  try { sessionStorage.setItem(key, JSON.stringify(order)); } catch {}
+  return order;
+}
+
 function saveProgress(shift) {
   // Limit scrollback separately from evidence so clearing a log never discards a clue.
   let remaining = 64000;
@@ -97,7 +126,8 @@ function saveProgress(shift) {
     log.unshift(entry);
   }
   const actions = senior ? {milestones: shift.milestones, count: shift.commandCount}
-    : {hint: shift.hint, misses: [...shift.misses], commands: [...shift.commands.values()]};
+    : {hint: shift.hint, misses: [...shift.misses], commands: [...shift.commands.values()],
+      order: shift.order, legacyFixes: shift.legacyFixes};
   const record = {...actions, phase: shift.phase, history: shift.history.slice(-savedLines), log};
   if (interview) return saveInterview(record);
   if (challenge) return saveChallenge(record, shift);
@@ -110,6 +140,10 @@ function resetProgress(id) {
   for (const slot of resultSlots) {
     if (id && slot.id !== id) continue;
     sessions.delete(slot.id);
+    forgetMonitor(slot.id);
+    if (!senior) {
+      try { sessionStorage.removeItem(progressKey + "order:" + slot.id); } catch {}
+    }
     storeProgress(slot.id, null);
   }
   if (!id) storeProgress("last", null);
@@ -123,6 +157,19 @@ function readShift(slot, data) {
       !Array.isArray(data.misses) || data.misses.length >= pair.fixes.length ||
       !Array.isArray(data.history) || data.history.length > savedLines ||
       !Array.isArray(data.log) || data.log.length > savedLines) return;
+
+  const order = data.order;
+  if (order === undefined) {
+    // Old attempts used the original command and fix order.
+    shift.order = {checks: [...pair.commands.keys()], fixes: [...pair.fixes.keys()]};
+  } else if (validPracticeOrder(order, pair)) {
+    shift.order = order;
+  } else {
+    // Damaged presentation data must not invalidate verified progress.
+    shift.order = practiceOrder(pair);
+  }
+  if ((order === undefined || data.legacyFixes === true) && pair.extra &&
+      data.misses.includes(pair.extra.scale.index)) shift.legacyFixes = true;
 
   // Recompute clues and score from accepted actions against the current scenario.
   for (const cmd of data.commands) {

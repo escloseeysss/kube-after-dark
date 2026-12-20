@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
+const {validateDocs} = require("../scripts/incident-validation.cjs");
 
 const languages = ["en", "ru"];
 const dir = path.join(__dirname, "../docs/assets/cases");
@@ -44,6 +45,15 @@ function terminal(output, field) {
 function index(value, items, field) {
   assert.ok(Number.isInteger(value) && value >= 0 && value < items.length, `Invalid ${field} index ${value}`);
 }
+
+test("documentation requires an approved HTTPS host and a path", () => {
+  validateDocs("https://kubernetes.io/docs/concepts/#pods", "case.docs");
+  for (const url of [
+    "http://kubernetes.io/docs", "https://kubernetes.io/", "https://kubernetes.io/docs?q=pods",
+    "https://other.kubernetes.io/docs", "https://kubernetes.io.example.org/docs",
+    "https://example.org@kubernetes.io/docs", "https://kubernetes.io:8443/docs"
+  ]) assert.throws(() => validateDocs(url, "case.docs"), /case\.docs .*kubernetes\.io.*developer\.hashicorp\.com/);
+});
 
 test("case files register distinct pairs", () => {
   assert.ok(files.length, "No cases found");
@@ -118,8 +128,7 @@ for (const pair of pairs) {
       bilingual(night.hint, "hint", 105);
       bilingual(night.cause, "cause", 200);
       bilingual(night.prevent, "prevent", 139);
-      assert.equal(new URL(night.docs).protocol, "https:");
-      assert.match(new URL(night.docs).hostname, /^(?:kubernetes\.io|cert-manager\.io|argo-cd\.readthedocs\.io|prometheus\.io|developer\.hashicorp\.com)$/);
+      validateDocs(night.docs, id + ".nights[" + i + "].docs");
     });
   }
 }

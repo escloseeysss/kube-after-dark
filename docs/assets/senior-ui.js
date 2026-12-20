@@ -9,7 +9,9 @@ function renderMode() {
   document.title = "Senior DevOps · " + document.title;
   const set = (key, ru, en) => { $('[data-text="' + key + '"]').textContent = text(ru, en); };
   set("hint", "Вручную, без подсказок", "Manual, no hints");
-  set("intro", "Senior DevOps · Две ночи, " + resultSlots.length + " инцидентов.", "Senior DevOps · Two nights. " + resultSlots.length + " incidents.");
+  const count = resultSlots.length;
+  const noun = new Intl.PluralRules("ru").select(count) === "few" ? "инцидента" : "инцидентов";
+  set("intro", "Senior DevOps · Две ночи, " + count + " " + noun + ".", "Senior DevOps · Two nights. " + count + " incidents.");
   set("catalog", "Справка", "Docs");
   set("evidence", "Ошибки", "Wrong fixes");
   set("hintsCount", "Проверки", "Verifications");
@@ -111,6 +113,12 @@ function seniorTip() {
     return text("Подтверди причину сбоя", "Establish the root cause") + " · " + run.clues + "/2";
   }
   if (run.phase === "done") return text("Обе проверки пройдены.", "Both checks passed.");
+  if (run.pair.extra && !run.proofs.some(proof => proof.kind === "cluster")) {
+    const probe = "k " + run.pair.commands[run.night.verify].cmd;
+    return run.proofs.length
+      ? text("Осталась сквозная проба · ", "Run the end-to-end probe · ") + probe
+      : text("Проверь метрику и запусти пробу · ", "Check the metric and run the probe · ") + probe;
+  }
   if (run.pair.id === "ledger" && !run.proofs.some(proof => proof.kind === "cluster")) {
     return run.proofs.length
       ? text("Проверь подключение к PostgreSQL из пода ledger.", "Verify the PostgreSQL connection from a ledger pod.")
@@ -138,7 +146,8 @@ function renderSeniorStation() {
   const steps = [
     [text("Диагностика", "Investigation"), run.ready, run.clues + "/2"],
     [text("Изменение релиза", "Release change"), Boolean(run.change), "Helm"],
-    [run.pair.id === "ledger" ? text("Связь с базой", "DB connection") : text("Состояние кластера", "Cluster health"),
+    [run.pair.extra ? text("Сквозная проба", "End-to-end probe") :
+      run.pair.id === "ledger" ? text("Связь с базой", "DB connection") : text("Состояние кластера", "Cluster health"),
       run.proofs.some(x => x.kind === "cluster"), "K8s"],
     [text("Метрика сервиса", "Service metric"), run.proofs.some(x => x.kind === "signal"), "SLI"]
   ];

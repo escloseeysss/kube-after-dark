@@ -2,6 +2,9 @@ global:
   scrape_interval: 2s
   scrape_timeout: 1s
 
+rule_files:
+  - challenges/ledger/solution/alerts.yml
+
 scrape_configs:
   - job_name: kube-after-dark
     honor_labels: true

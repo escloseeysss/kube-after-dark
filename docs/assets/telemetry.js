@@ -232,7 +232,7 @@ function workloadLogs(shift, app, {filter, tail}) {
   const {outputs, recovered} = shift.night;
   let logs, evidence;
   if (shift.pair.extra) {
-    logs = up ? recovered : outputs[3];
+    logs = up ? shift.night.recoveryLog : outputs[3];
     evidence = /ERROR /;
   } else if (app === "gateway") {
     logs = up ? recovered : outputs[4];

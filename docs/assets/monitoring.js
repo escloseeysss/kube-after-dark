@@ -11,6 +11,11 @@ const renderMonitoring = (() => {
   for (const button of links) service.add(new Option(button.lastElementChild.textContent, button.dataset.case));
   const cycle = $("#monitor-night");
   const play = $("#monitor-play");
+  const seek = $("#monitor-seek");
+  const rulerTicks = $("#monitor-ticks");
+  const latest = $("#monitor-latest");
+  const current = $("#monitor-current");
+  const restoreQuery = $("#query-restore");
   const verification = $("#monitor-verification");
   const verify = $("#monitor-verify");
   const verifyInfo = $("#monitor-verify-info");
@@ -28,8 +33,44 @@ const renderMonitoring = (() => {
   };
   const pressed = (el, on) => el.setAttribute("aria-pressed", String(on));
   let session, data, overlay, board, period, comparing, first, last, selectedTime, query, enlarged;
+  let pinned = false;
   let panels = [];
   let timer;
+
+  function rememberView() {
+    if (!session || root.hidden) return;
+    const state = JSON.stringify({board, period, comparing, query, draft: editor.value,
+      time: pinned ? selectedTime : null, beforeChange: last === data.alert});
+    if (monitorViews.get(session) === state) return;
+    monitorViews.set(session, state);
+    try { sessionStorage.setItem(session, state); } catch {}
+  }
+
+  function restoreView(entering) {
+    session = monitorKey(run.id);
+    let saved;
+    try { saved = JSON.parse(monitorViews.get(session) ?? sessionStorage.getItem(session)); } catch {}
+    if (saved && ["grafana", "prometheus"].includes(saved.board) && ["all", "5", "15"].includes(saved.period)
+        && [saved.query, saved.draft].every(value => typeof value === "string" && value.length <= editor.maxLength)) {
+      board = saved.board;
+      period = saved.period;
+      comparing = saved.comparing === true;
+    } else {
+      saved = null;
+      // Keep the active filters when browsing a new service from this dashboard.
+      if (entering) {
+        board = "grafana";
+        period = "all";
+        comparing = false;
+      }
+    }
+    if (challenge) comparing = false;
+    query = saved?.query ?? data.panels[0].expr;
+    editor.value = saved?.draft ?? query;
+    pinned = Number.isInteger(saved?.time) && saved.time >= 0 && saved.time < data.minutes.length;
+    selectedTime = pinned ? saved.time : data.minutes.length - 1;
+    last = pinned && saved.beforeChange ? data.alert : data.minutes.length - 1;
+  }
 
   function pause() {
     clearInterval(timer);
@@ -41,6 +82,7 @@ const renderMonitoring = (() => {
 
   play.onclick = () => {
     if (timer) return pause();
+    pinned = true;
     if (selectedTime === last) selectedTime = first;
     showTime(selectedTime);
     pressed(play, true);
@@ -66,21 +108,30 @@ const renderMonitoring = (() => {
   }
 
   function updateVerification() {
+    restoreQuery.hidden = editor.value.trim() === query;
     verification.hidden = !senior || run.phase !== "verify" || run.proofs.some(proof => proof.kind === "signal");
     if (verification.hidden) return;
     const exploring = board === "prometheus";
     const command = "promql " + (exploring ? query : data.panels[0].expr);
     let reason;
-    if (comparing) reason = text("Отключи сравнение ночей.", "Turn off night comparison.");
-    else if (selectedTime !== last) reason = text("Выбери последний замер на графике.", "Select the latest sample on the chart.");
-    else if (exploring && editor.value.trim() !== query) reason = text("Сначала выполни изменённый запрос.", "Run the edited query first.");
+    if (!exploring && comparing) reason = text("Для проверки перейди к замеру после правки. Сравнение отключится.", "Jump to the post-fix sample to verify. This exits comparison.");
+    else if (selectedTime !== data.minutes.length - 1) reason = text("Выбери последний замер на графике.", "Select the latest sample on the chart.");
+    else if (exploring && !restoreQuery.hidden) reason = text("Сначала выполни изменённый запрос.", "Run the edited query first.");
     else if (!run.read(command)?.signal) reason = text("Запроси текущее значение метрики сервиса.", "Query the current service metric.");
     verify.disabled = Boolean(reason);
     if (verifyInfo.textContent !== (reason || command)) verifyInfo.textContent = reason || command;
     return reason ? null : command;
   }
 
-  editor.oninput = updateVerification;
+  editor.oninput = () => {
+    updateVerification();
+    rememberView();
+  };
+  restoreQuery.onclick = () => {
+    editor.value = query;
+    editor.oninput();
+    editor.focus({preventScroll: true});
+  };
   verify.onclick = () => {
     if (root.hidden || (daily && refreshDaily()) || (interview && !interviewAcceptsCommands())) return;
     const command = updateVerification();
@@ -93,6 +144,27 @@ const renderMonitoring = (() => {
     $("#command-form").requestSubmit();
     if (view === "terminal") prompt.value = pending;
   };
+
+  function drawTimeline() {
+    seek.min = first;
+    seek.max = last;
+    seek.setAttribute("aria-label", text("Минута на всех графиках", "Time across all charts"));
+    rulerTicks.replaceChildren();
+    for (let i = first; i <= last; i++) {
+      const tick = node("i", data.minutes[i] % 5 ? "" : "major");
+      if (i === data.alert || i === data.deploy || i === data.change) tick.classList.add("event-tick");
+      rulerTicks.append(tick);
+    }
+    const end = clock(data.minutes.at(-1));
+    const fixed = data.change !== null;
+    current.textContent = text("Последний замер", "Latest sample");
+    latest.querySelector("span").textContent = fixed ? text("После правки", "Post-fix") : text("К замеру", "Latest");
+    latest.querySelector("time").textContent = end;
+    latest.title = fixed && comparing && board === "grafana"
+      ? text("Выйти из сравнения и открыть замер после правки", "Exit comparison and show post-fix data")
+      : text("Перейти к последнему замеру", "Jump to latest sample");
+    latest.setAttribute("aria-label", latest.title + " · " + end + " UTC");
+  }
 
   function showTime(index) {
     const stamp = clock(data.minutes[index]);
@@ -117,14 +189,34 @@ const renderMonitoring = (() => {
       p.range.setAttribute("aria-valuetext", stamp + " UTC · " + values.join(" · "));
     }
     $("#query-time").textContent = stamp + " UTC";
-    if (index === selectedTime) updateVerification();
+    // Hover previews measurements without moving the pinned cursor.
+    if (index !== selectedTime) return;
+    $("#monitor-instant").textContent = stamp + " UTC";
+    seek.value = index;
+    seek.setAttribute("aria-valuetext", stamp + " UTC");
+    rulerTicks.style.setProperty("--position", 100 * (index - first) / (last - first) + "%");
+    latest.hidden = index === data.minutes.length - 1;
+    current.hidden = !latest.hidden;
+    updateVerification();
+    rememberView();
   }
 
   function lockTime(index) {
     pause();
+    pinned = true;
     selectedTime = index;
     showTime(index);
   }
+
+  seek.oninput = seek.onclick = () => lockTime(seek.valueAsNumber);
+  seek.onpointerdown = pause;
+  latest.onclick = () => {
+    pinned = false;
+    if (data.change !== null) comparing = false;
+    selectedTime = data.minutes.length - 1;
+    draw();
+    seek.focus({preventScroll: true});
+  };
 
   function restorePanel() {
     if (!enlarged) return;
@@ -305,13 +397,13 @@ const renderMonitoring = (() => {
       mark.append(node("i", ""), node("time", "", clock(data.minutes[ix])), node("span", "", name));
       mark.value = ix;
       mark.onclick = () => {
-        pause();
-        selectedTime = ix;
         if (ix < first) {
+          pinned = true;
+          selectedTime = ix;
           period = "all";
           draw();
           $("#monitor-markers button[aria-pressed=true]").focus({preventScroll: true});
-        } else showTime(ix);
+        } else lockTime(ix);
       };
       output.append(mark);
     }
@@ -431,12 +523,16 @@ const renderMonitoring = (() => {
     pressed(compare, both);
     all("[data-board]").forEach(btn => pressed(btn, btn.dataset.board === board));
     all("[data-window]").forEach(btn => pressed(btn, btn.dataset.window === period));
-    last = both ? data.alert : data.minutes.length - 1;
+    // New recovery samples must not push the selected minute out of a short window.
+    const holdWindow = pinned && period !== "all" && last === data.alert && selectedTime <= data.alert;
+    last = both || holdWindow ? data.alert : data.minutes.length - 1;
     first = period === "all" ? 0 : Math.max(0, last - Number(period));
     selectedTime = Math.max(first, Math.min(last, selectedTime));
     $("#monitor-span").textContent = clock(data.minutes[first]) + " — " + clock(data.minutes[last]) + " UTC" +
       (both ? text(" · до алерта", " · pre-alert") : text(" · шаг 1 мин", " · 1m step"));
     panels = [];
+    drawTimeline();
+    restoreQuery.textContent = text("Черновик · Вернуть запрос", "Draft · Restore query") + " ↶";
     if (exploring) drawQuery();
     else drawOverview();
     verify.textContent = text("Проверить в терминале", "Verify in terminal") + (challenge ? text(" · +1 команда", " · +1 command") : "");
@@ -447,10 +543,6 @@ const renderMonitoring = (() => {
 
   function switchBoard(next) {
     board = next;
-    if (next === "prometheus" && comparing) {
-      comparing = false;
-      selectedTime = data.minutes.length - 1;
-    }
     draw();
     root.scrollIntoView({behavior: "instant", block: "start"});
   }
@@ -467,12 +559,19 @@ const renderMonitoring = (() => {
   };
   compare.onclick = () => {
     comparing = !comparing;
-    selectedTime = comparing ? data.alert : data.minutes.length - 1;
+    if (comparing) {
+      pinned = true;
+      selectedTime = Math.min(selectedTime, data.alert);
+    } else if (selectedTime === data.alert) {
+      pinned = false;
+      selectedTime = data.minutes.length - 1;
+    }
     draw();
   };
 
   return function renderMonitoring() {
     const entering = root.hidden;
+    if (!entering) rememberView();
     root.hidden = view !== "monitoring";
     if (enlarged) restorePanel();
     if (root.hidden) {
@@ -480,20 +579,10 @@ const renderMonitoring = (() => {
       return;
     }
     pauseSignal();
-    service.disabled = cycle.disabled = Boolean(challenge);
-    if (challenge) comparing = false;
+    service.disabled = cycle.disabled = Boolean(challenge || handoff);
     data = monitorSnapshot(run);
     overlay = monitorSnapshot({pair: run.pair, index: 1 - run.index, phase: "inspect"});
-    if (entering) {
-      board = "grafana";
-      period = "all";
-      comparing = false;
-    }
-    if (entering || session !== run.id) {
-      selectedTime = data.minutes.length - 1;
-      query = editor.value = data.panels[0].expr;
-      session = run.id;
-    }
+    restoreView(entering);
     service.value = selected;
     cycle.value = night;
     $("#monitor-ticket").textContent = ticketFor(selected, night);

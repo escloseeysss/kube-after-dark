@@ -28,6 +28,8 @@ function diagnosticForms(pair, cmd) {
   const resources = {
     pods: ["po", "pod", "pods"], pod: ["po", "pod", "pods"],
     svc: ["svc", "service", "services"],
+    application: ["application", "applications", "application.argoproj.io", "applications.argoproj.io"],
+    endpointslices: ["endpointslice", "endpointslices", "endpointslice.discovery.k8s.io", "endpointslices.discovery.k8s.io"],
     netpol: ["netpol", "networkpolicy", "networkpolicies"],
     deploy: ["deploy", "deployment", "deployments"],
     rs: ["rs", "replicaset", "replicasets"],

@@ -1,13 +1,14 @@
 @layer diagnostics {
   .mode-switch {
     display: flex;
+    flex-wrap: wrap;
     position: relative;
     container-type: inline-size;
     width: min(100%, 30rem);
     margin-top: clamp(1.05rem, 2.65svh, 2.25rem);
     border-bottom: 1px solid #ffffff29;
-    font-size: clamp(.73rem, .96vw, .97rem);
-    color: #a1a1aa;
+    font-size: clamp(.79rem, 1vw, .97rem);
+    color: #b6b6c0;
     letter-spacing: -.025em;
   }
   .mode-switch button::after {
@@ -30,7 +31,8 @@
     min-height: 2.8rem;
     white-space: nowrap;
   }
-  .mode-switch [aria-pressed=true] { color: var(--color-paper) }
+  .mode-switch [aria-pressed=true] { color: var(--color-paper); background: #ffffff07 }
+  .mode-switch button:focus-visible { outline-offset: -2px }
   .mode-switch [aria-pressed=true] svg { color: var(--color-signal) }
   .mode-switch svg { width: 1em; height: 1em }
   .brief .mode-switch + .launch { margin-top: clamp(1.2rem, 2.8svh, 2.25rem) }
@@ -97,9 +99,13 @@
     .mode-switch button, .service-scale i, #senior-stages li { transition: color .2s, background-color .2s }
     .senior-welcome, .shell-reference pre, #senior-stages .active i, #senior-stages .passed i { animation: receive .24s ease-out }
   }
-  @container (max-width: 24rem) {
+  @container (max-width: 26rem) {
     .mode-switch svg { display: none }
-    .mode-switch button { font-size: min(1em, 3.98cqw) }
+    .mode-switch button { font: 550 clamp(.8rem,4.05cqw,.925rem)/1.2 var(--font-display); letter-spacing: -.02em }
+  }
+  @container (max-width: 17.8rem) {
+    .mode-switch button { flex-basis: 33%; border-top: var(--line) }
+    .mode-switch button:nth-child(n+4) { flex-basis: 50% }
   }
   @media (min-width: 40rem) and (max-width: 53rem) {
     .mode-switch { grid-area: 2/2; margin-top: 0 }

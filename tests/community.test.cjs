@@ -14,16 +14,66 @@ const {pairs, SeniorShift, findings, interviewQuestions} =
   vm.runInContext("({pairs, SeniorShift, findings, interviewQuestions})", simulation);
 
 test("checked-in scenarios are built from the current YAML and generator", () => {
-  const hash = createHash("sha256").update(read("scripts/incidents.mjs"));
+  const hash = createHash("sha256").update(read("scripts/incidents.mjs")).update(read("scripts/incident-validation.cjs"));
   const names = readdirSync(path.join(__dirname, "../incidents")).filter(name => name.endsWith(".yaml")).sort();
   for (const name of names) hash.update(name).update(read("incidents/" + name));
   assert.equal(pairs.length, names.length);
   assert.ok(read("docs/assets/community.js").split("\n")[0].endsWith(hash.digest("hex")), "Run bun run incidents");
 });
 
+test("Practice offers a distinct, bilingual distractor per pair while Senior keeps its scaling command", () => {
+  for (const lang of ["en", "ru"]) {
+    const decoys = new Set();
+    for (const pair of pairs) {
+      const {index, fix, feedback} = pair.extra.scale;
+      const decoy = pair.fixes[index][lang];
+      assert.notEqual(decoy, fix[lang]);
+      decoys.add(decoy);
+      for (const [i, night] of pair.nights.entries()) {
+        assert.notEqual(night.fix, index);
+        assert.notEqual(night.feedback[index][lang], feedback[lang]);
+        const run = new SeniorShift(pair, i);
+        const change = "helm upgrade " + pair.id + " ./chart --reuse-values --set replicaCount=4";
+        assert.equal(run.read(change).fix, index);
+      }
+    }
+    assert.equal(decoys.size, pairs.length);
+  }
+});
+
 for (const pair of pairs) {
   for (const [index, night] of pair.nights.entries()) {
     const id = pair.id + "-" + (index + 1);
+    test(id + " service logs show recovery without running or crediting the end-to-end probe", () => {
+      const shift = new SeniorShift(pair, index);
+      const {key, desired} = pair.extra.settings[index];
+      const logs = "k logs deploy/" + pair.id;
+      const loki = 'loki {app="' + pair.id + '"}';
+      for (const i of night.evidence) assert.ok(shift.execute("k " + pair.commands[i].cmd));
+      assert.ok(shift.execute("helm upgrade " + pair.id + " ./chart --reuse-values --set " + key + "=" + desired));
+      assert.ok(shift.execute("metrics"));
+      const events = night.recoveryLog.split("\n");
+      for (const event of events) {
+        assert.match(event, /^\d\d:\d\d:\d\d INFO \S/);
+        assert.ok(event.length <= 76);
+      }
+      assert.doesNotMatch(night.recoveryLog, /\bPASS\b|probe=| ERROR /);
+      for (const command of [logs, loki, loki + ' |= "INFO"', logs + " --tail=1"]) {
+        const result = shift.read(command);
+        assert.equal(result.output, command.endsWith("--tail=1") ? events.at(-1) : night.recoveryLog);
+        assert.equal(result.check, undefined);
+        assert.ok(shift.execute(command));
+        assert.equal(shift.proofs.length, 1);
+        assert.equal(shift.proofs[0].kind, "signal");
+        assert.equal(shift.phase, "verify");
+      }
+      assert.equal(shift.read(loki + ' |= "PASS"').output, "(no matching lines)");
+      assert.ok(shift.execute("k " + pair.commands[night.verify].cmd));
+      assert.equal(shift.phase, "done");
+      assert.equal(shift.proofs[1].output, night.recovered);
+      assert.equal(shift.read(logs).output, night.recoveryLog);
+    });
+
     test(id + " has distinct evidence, a working chart change and two independent recovery checks", () => {
       const shift = new SeniorShift(pair, index);
       const command = i => "k -n " + pair.namespace + " " + pair.commands[i].cmd;
@@ -38,7 +88,7 @@ for (const pair of pairs) {
       assert.equal(shift.read(logs + " --tail=0").check, undefined);
       assert.equal(shift.read('loki {app="' + pair.id + '"} |= "INFO"').check, undefined);
       assert.equal(shift.read(logs + " --tail=1").check, 3);
-      assert.equal(shift.read("k -n unrelated get pods"), null);
+      assert.equal(shift.read("k -n " + pair.namespace + "-other get pods"), null);
       const other = pair.nights[1 - index];
       shift.execute(command(other.evidence[0]));
       assert.equal(shift.clues, 0);

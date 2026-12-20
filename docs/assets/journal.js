@@ -6,6 +6,10 @@ function sampleReading({samples, value}, index) {
   return samples[index] + unit;
 }
 
+function normalReading(scene) {
+  return text("Норма ", "Normal ") + scene.normal.replace("m", text(" мин", " min"));
+}
+
 function plotPoints(samples) {
   const peak = Math.max(1, ...samples);
   return samples.map((n, i) => [i * 115 / (samples.length - 1), 26 - 24 * n / peak].join(",")).join(" ");
@@ -98,9 +102,44 @@ const entries = incidents.map((scene, i) => {
     entries[next].querySelector(".event-toggle").focus();
   });
   item.querySelector(".copy-link").addEventListener("click", () => copyDrill(item, scene));
+  item.querySelector(".back-to-nights").onclick = () => {
+    $(".nights [aria-pressed=true]").focus({preventScroll: true});
+    $("#journal").scrollIntoView({block: "start"});
+  };
   $("#entries").append(item);
   return item;
 });
+
+const journalJump = $("#journal-current");
+const journalLocation = $(".journal-location");
+const journalMarks = entries.map(() => document.createElement("i"));
+$(".journal-track").append(...journalMarks);
+
+// Judge visibility by the action, which can be well below its heading on mobile.
+const journalObserver = window.IntersectionObserver && new IntersectionObserver(changes => {
+  const last = changes.at(-1);
+  if (!entries[selected].contains(last.target)) return;
+  journalJump.hidden = last.intersectionRatio >= .99;
+  journalLocation.hidden = !journalJump.hidden;
+}, {threshold: .99});
+
+function focusCurrentEntry(behavior = "auto") {
+  for (const item of entries) item.foldAnimation?.cancel();
+  const item = entries[selected];
+  if (item.querySelector(".event-body").hidden) openEntry(selected);
+  item.querySelector(".event-toggle").focus({preventScroll: true});
+
+  // Keep the hero and terminal out of view when centering an entry near either edge.
+  const log = $("#journal");
+  const bounds = log.getBoundingClientRect();
+  const row = item.getBoundingClientRect();
+  const margin = (window.innerHeight - row.height) / 2;
+  if (row.top - bounds.top < margin) log.scrollIntoView({block: "start", behavior});
+  else if (bounds.bottom - row.bottom < margin) log.scrollIntoView({block: "end", behavior});
+  else item.scrollIntoView({block: margin < 0 ? "start" : "center", behavior});
+}
+
+journalJump.onclick = () => focusCurrentEntry();
 
 function openEntry(index) {
   entries.forEach((item, i) => {
@@ -108,6 +147,8 @@ function openEntry(index) {
     item.querySelector(".event-body").hidden = i !== index;
     item.querySelector(".manual-copy").hidden = true;
   });
+  journalObserver?.disconnect();
+  journalObserver?.observe(entries[selected].querySelector(index < 0 ? ".event-toggle" : "a.cta"));
 }
 
 function updateShiftLink() {
@@ -132,6 +173,7 @@ function updateShiftLink() {
 
 function updateActions() {
   updateShiftLink();
+  updateHeroNights();
   const start = $("#start");
   const lastReview = $("#last-review");
   lastReview.hidden = true;
@@ -144,12 +186,12 @@ function updateActions() {
   const nextNight = slotById(run.pair.id + "-2");
   const continuing = done && night === 1 && sessions.get(nextNight.id)?.phase !== "done"
     && ![...sessions.values()].some(shift => shift.phase !== "done" && hasActivity(shift));
-  const startSecond = text("Начать ночь 02", "Start night 02");
+  const startNight = text("Начать ночь ", "Start night ");
   start.toggleAttribute("data-progress", active);
   start.href = continuing ? routeURL("terminal", nextNight, language) : done ? "#postmortem" : "#terminal";
-  start.querySelector("span").textContent = continuing ? startSecond : done ? review
+  start.querySelector("span").textContent = continuing ? startNight + "02" : done ? review
     : hasActivity(run) ? text("Продолжить смену", "Resume shift")
-    : night === 2 ? startSecond : text("Начать смену", "Start shift");
+    : startNight + pad(night);
   if (continuing) {
     lastReview.hidden = false;
     lastReview.textContent = text("Разбор ночи 01", "Night 01 report");
@@ -170,21 +212,28 @@ function updateActions() {
       : text("В работе", "In progress") + " · " + shift.clues + "/2";
     entry.querySelector("a.cta").href = resolved ? "#postmortem" : "#terminal";
     entry.querySelector(".open-text").textContent = resolved ? review : started ? resume
-      : text("Начать ночь ", "Start night ") + pad(night);
+      : startNight + pad(night);
   }
 }
 
 function updateLog() {
+  const scene = incidents[selected];
+  const ticket = ticketFor(selected, night);
+  journalJump.setAttribute("aria-controls", "report-" + scene.id);
+  journalJump.querySelector(".current-ticket").textContent = ticket;
+  journalLocation.textContent = (scene.tag || scene.service) + " · " + ticket;
+  journalMarks.forEach((mark, i) => mark.classList.toggle("current", i === selected));
   all("[data-night]").forEach(btn => btn.setAttribute("aria-pressed", String(Number(btn.dataset.night) === night)));
   entries.forEach((item, i) => {
     const scene = incidents[i];
     const set = (selector, value) => { item.querySelector(selector).textContent = value; };
     set(".event-name", scene.title[language]);
     set(".ticket", ticketFor(i, night));
+    set(".back-to-nights span", text("К списку", "Back to list"));
     set(".details", scene.alert[language]);
     set(".latest", scene.value.replace(" min", text(" мин", " min")));
     set(".measure", scene.measure[language]);
-    set(".normal", text("Норма ", "Normal ") + scene.normal.replace("m", text(" мин", " min")));
+    set(".normal", normalReading(scene));
     set(".copy-link span", text("Ссылка", "Copy link"));
     item.querySelector(".copy-link").classList.remove("copied");
     item.querySelector(".copy-link").setAttribute("aria-label", text("Скопировать ссылку на инцидент", "Copy incident link"));

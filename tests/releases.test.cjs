@@ -84,3 +84,87 @@ test("unrecognized targets, flags, revisions and chained input cannot change rel
     upgrade.replace("--reuse-values", ""), upgrade.replace("--reuse-values", "--reuse-values=false")
   ]) assert.equal(releaseCommand(shift, raw), null, raw);
 });
+
+const simulation = vm.runInNewContext([
+  "game", "cases/checkout", "community", "shell", "cluster", "releases", "telemetry", "senior", "progress"
+].map(load).join("\n") + "\n;({pairs, SeniorShift, readSenior, readShift})", {window: {addEventListener() {}}});
+
+function replay(run) {
+  return simulation.readSenior(run.pair, run.index, {
+    count: run.commandCount, phase: run.phase, milestones: run.milestones, history: run.history, log: run.log
+  }, 100);
+}
+
+test("storefront and the platform chart have independent Argo CD history and matching Kubernetes evidence", () => {
+  const pair = simulation.pairs.find(p => p.id === "pipeline");
+  const get = "argocd app get storefront";
+  const describe = "kubectl -n delivery describe applications.argoproj.io/storefront";
+  for (const index of [0, 1]) {
+    const shift = new simulation.SeniorShift(pair, index);
+    const history = () => shift.read("argocd app history storefront").output;
+    const before = history();
+    const list = shift.read("argocd app list");
+    assert.match(list.output, /pipeline +delivery +Synced +Degraded\nstorefront +delivery +Synced +Healthy/);
+    assert.equal(list.check, undefined);
+    assert.equal(shift.read("argocd app history storefront").check, undefined);
+    assert.match(before, index ? /release-41 \(\w+\)$/ : /main \(\w+\)$/);
+    assert.match(shift.read(get).output, index ? /Target Revision: release-41/ : /Target Revision: main/);
+    assert.ok(shift.read(get).output.includes(shift.read(describe).output));
+    for (const invalid of [get + " -n delivery", "argocd app sync storefront", "argocd app get unknown"]) {
+      assert.equal(shift.execute(invalid), false);
+    }
+    assert.ok(shift.execute(get));
+    assert.ok(shift.execute(describe));
+    assert.equal(shift.clues, index);
+    if (!index) assert.ok(shift.execute("k logs job/promote"));
+    assert.ok(shift.execute("k logs deploy/pipeline"));
+    assert.equal(shift.clues, 2);
+    const change = index ? "storefront.targetRevision=main" : "promotion.overlay=prod";
+    assert.ok(shift.execute("helm upgrade pipeline ./chart --reuse-values --set " + change));
+    assert.equal(shift.phase, "verify");
+    assert.match(shift.read("argocd app list").output, /pipeline +delivery +OutOfSync +Healthy\nstorefront +delivery +Synced +Healthy/);
+    assert.ok(shift.read(get).output.includes(shift.read(describe).output));
+    assert.match(shift.read(get).output, /Target Revision: main\nSync Status: Synced/);
+    assert.ok(history().startsWith(before + "\n"));
+    assert.match(history(), /main \(\w+\)$/);
+    assert.ok(shift.execute("metrics"));
+    assert.ok(shift.execute(get));
+    assert.equal(shift.proofs.length, 1);
+    assert.ok(shift.execute("k exec deploy/pipeline -- probe"));
+    const restored = replay(shift);
+    assert.equal(restored.phase, "done");
+    assert.equal(restored.score, 100);
+    assert.equal(restored.commandCount, shift.commandCount);
+    if (index) {
+      assert.equal(restored.commands.get(2), get);
+      assert.match(restored.read(get, false).output, /release-41/);
+    }
+    assert.match(restored.read(get).output, /Target Revision: main/);
+  }
+  const checkout = new simulation.SeniorShift(simulation.pairs[0], 0);
+  assert.equal(checkout.read(get), null);
+});
+
+test("EndpointSlice evidence survives replay and Practice still requires the gateway verification", () => {
+  const get = "k get endpointslices -l kubernetes.io/service-name=checkout";
+  const logs = "k logs deploy/checkout";
+  const slot = {scene: {id: "checkout"}, number: 2};
+  for (const command of [get, "k get ep checkout"]) {
+    const practice = simulation.readShift(slot, {
+      phase: "verify", commands: [command, logs], misses: [], history: [command, logs, command],
+      log: [{command, check: 1}, {command: logs, check: 3}, {applied: 1}, {command, after: true}]
+    });
+    assert.equal(practice.clues, 2);
+    assert.equal(practice.commands.get(1), command);
+    assert.equal(practice.read(command).check, undefined);
+    assert.equal(practice.read("k logs deploy/gateway").check, practice.night.verify);
+  }
+  const senior = new simulation.SeniorShift(simulation.pairs[0], 1);
+  for (const cmd of [get, logs, "helm upgrade checkout ./chart --reuse-values --set service.targetPort=8080",
+    get, "metrics"]) assert.ok(senior.execute(cmd), cmd);
+  const restored = replay(senior);
+  assert.equal(restored.phase, "done");
+  assert.equal(restored.commandCount, 5);
+  assert.match(restored.read(get, false).output, /8081/);
+  assert.match(restored.proofs[0].output, /8080/);
+});

@@ -19,6 +19,12 @@ pass: auth/kubernetes/login HTTP 200 role=broker ttl=15m
 restored:
   en: The broker authenticated with its own identity and a 15-minute lease.
   ru: Брокер вошёл под своей учётной записью на 15 минут.
+decoy:
+  en: Request a fresh token for the current ServiceAccount.
+  ru: Запросить новый токен для текущего ServiceAccount.
+feedback:
+  en: A fresh token keeps the same identity and reviewer permissions.
+  ru: Замена токена сохранит ту же учётную запись и те же права проверяющего.
 scale:
   en: All broker replicas use the same identity and reviewer.
   ru: Все реплики используют одну идентичность и один механизм проверки.
@@ -31,6 +37,9 @@ nights:
     healthy: "Name: access\nService Account: broker\nAvailable: 2/2"
     fault: "Name: access\nService Account: default\nAvailable: 2/2"
     log: role=broker expects broker, got default in secrets
+    recoveryLog: |-
+      pod identity=secrets/broker
+      vault login role=broker session established
     signal: wrong_identity
     key: pod.serviceAccountName
     broken: default
@@ -63,6 +72,9 @@ nights:
     healthy: "auth=kubernetes reviewer=vault-auth\nTokenReview authenticated=true"
     fault: "auth=kubernetes reviewer=vault-auth\ntokenreviews.authentication.k8s.io is forbidden"
     log: "vault-auth cannot create tokenreviews, no binding"
+    recoveryLog: |-
+      reviewer=vault-auth tokenreview authenticated=true
+      vault login role=broker session established
     signal: review_denied
     key: reviewer.bindTokenReview
     broken: "false"

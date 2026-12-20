@@ -101,28 +101,46 @@ function releasePolicy(pair) {
   return releaseCharts[pair.id].policy;
 }
 
-function argoRead(pair, chart, fixed, command) {
+function argoRead(pair, index, chart, fixed, command) {
   const {name, deployed} = chart;
   const sync = fixed ? "OutOfSync" : "Synced";
   const health = fixed || ["checkout", "ledger"].includes(pair.id) ? "Healthy" : "Degraded";
+  const storefront = pair.id === "pipeline";
   if (command === "argocd app list") {
-    return `NAME          NAMESPACE   STATUS      HEALTH
-${name.padEnd(14)}${pair.namespace.padEnd(12)}${sync.padEnd(12)}${health}`;
+    const row = (app, status, state) => app.padEnd(14) + pair.namespace.padEnd(12) + status.padEnd(12) + state;
+    const rows = ["NAME          NAMESPACE   STATUS      HEALTH", row(name, sync, health)];
+    if (storefront) rows.push(row("storefront", "Synced", "Healthy"));
+    return {output: rows.join("\n")};
+  }
+  if (storefront && command === "argocd app get storefront") {
+    // The app can be healthy and synced to the wrong revision.
+    const check = pair.commands.findIndex(c => c.cmd === "describe application storefront");
+    const details = fixed ? pair.extra.after[check - 1] : pair.nights[index].outputs[check];
+    const output = "Name: storefront\nNamespace: " + pair.namespace + "\n" + details + "\nHealth Status: Healthy";
+    return fixed ? {output} : {output, check};
+  }
+  if (storefront && command === "argocd app history storefront") {
+    const {broken, desired} = pair.extra.settings.find(s => s.key === "storefront.targetRevision");
+    const before = index ? broken + " (a681c0b)" : desired + " (b9d0216)";
+    const after = desired + (index ? " (b9d0216)" : " (c08da34)");
+    const history = "ID   DATE (UTC)     REVISION\n41   Dec 19 " + deployed + "   " + before;
+    return {output: fixed ? history + "\n42   Dec 19 " + chart.patched + "   " + after : history};
   }
   if (command === "argocd app get " + name) {
-    return `Name:           ${name}
+    return {output: `Name:           ${name}
 Namespace:      ${pair.namespace}
 Sync Policy:    Manual
 Sync Status:    ${sync} from main (b9d0216)
-Health Status:  ${health}`;
+Health Status:  ${health}`};
   }
   if (command === "argocd app history " + name) {
-    return `ID   DATE (UTC)     REVISION
+    return {output: `ID   DATE (UTC)     REVISION
 39   Nov 27 18:32   main (a681c0b)
 40   Nov 28 00:55   main (845ef67)
 41   Nov 28 01:00   main (a681c0b)
-42   Dec 19 ${deployed}   main (b9d0216)`;
+42   Dec 19 ${deployed}   main (b9d0216)`};
   }
+  return null;
 }
 
 function releaseCommand({pair, index, phase}, raw) {
@@ -130,10 +148,7 @@ function releaseCommand({pair, index, phase}, raw) {
   const words = raw.trim().split(/[ \t]+/);
   const chart = releaseCharts[pair.id];
   const fixed = phase === "verify" || phase === "done";
-  if (words[0] === "argocd") {
-    const output = argoRead(pair, chart, fixed, words.join(" "));
-    return output ? {output} : null;
-  }
+  if (words[0] === "argocd") return argoRead(pair, index, chart, fixed, words.join(" "));
   if (words.shift() !== "helm") return null;
 
   const args = [];

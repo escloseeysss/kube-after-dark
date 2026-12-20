@@ -1,0 +1,7 @@
+groups:
+  - name: ledger
+    interval: 5s
+    rules:
+      - alert: LedgerDNSFailure
+        # Replace the broad symptom with the DNS signal.
+        expr: ledger_db_errors_percent > 0

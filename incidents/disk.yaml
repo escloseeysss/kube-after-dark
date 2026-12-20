@@ -19,6 +19,12 @@ pass: "write /media/canary: OK readback=OK free=20Gi"
 restored:
   en: A canary file was written and read back. There are 20 GiB free.
   ru: Контрольный файл записан и прочитан. Свободно 20 ГиБ.
+decoy:
+  en: Raise the upload pod’s ephemeral-storage limit to 40Gi.
+  ru: Увеличить лимит ephemeral-storage у пода загрузки до 40Gi.
+feedback:
+  en: The /media directory lives on a PVC. Raising the local storage limit leaves the volume at 20Gi.
+  ru: Каталог /media находится на PVC. При увеличении лимита локального хранилища объём PVC останется 20Gi.
 scale:
   en: More writers would still share the full volume.
   ru: Дополнительные писатели получат тот же заполненный том.
@@ -32,6 +38,9 @@ nights:
     after: "StorageClass: fast\nCapacity: 40Gi\nConditions: none\nStatus: Bound"
     fault: "StorageClass: fast\nCapacity: 20Gi\nConditions: none\nEvents: Warning ResizeFailed class fast disallows expansion"
     log: "resize rejected: fast allowVolumeExpansion=false, media full"
+    recoveryLog: |-
+      storageclass=fast expansion enabled
+      pvc=media filesystem resized to 40Gi
     signal: resize_rejected
     key: fast.allowVolumeExpansion
     broken: "false"
@@ -65,6 +74,9 @@ nights:
     after: "Resource           Used   Hard\nrequests.storage   40Gi   80Gi"
     fault: "Resource           Used   Hard\nrequests.storage   20Gi   20Gi"
     log: "admission denied: quota volumes, new total 40Gi exceeds 20Gi"
+    recoveryLog: |-
+      namespace=storage quota=volumes resize admitted
+      pvc=media filesystem resized to 40Gi
     signal: quota_exceeded
     key: quota.storage
     broken: 20Gi

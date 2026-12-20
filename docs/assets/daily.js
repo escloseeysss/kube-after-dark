@@ -51,6 +51,14 @@ function restoreChallenge() {
   try {
     const shift = readShift(slot, saved);
     if (!shift || shift.commandCount === null) return;
+    if (friend && shift.phase === "done") {
+      // Legacy results get a stable rematch without changing their own URL or score.
+      if (friendLink.validRound(saved.rematch)) shift.rematch = saved.rematch;
+      else {
+        shift.rematch = newRound();
+        storeProgress("run", JSON.stringify({...saved, rematch: shift.rematch}));
+      }
+    }
     sessions.set(slot.id, shift);
     if (daily && !daily.archive && shift.phase === "done") records[daily.day] = [shift.score, saved.count];
   } catch { /* An unreadable attempt does not invalidate previous days. */ }
@@ -60,7 +68,8 @@ function saveChallenge(record, shift) {
   const {day, id} = challenge;
   const live = daily && !daily.archive;
   if (live && day !== dailyCalendar.day()) return;
-  storeProgress("run", JSON.stringify({...record, day, id, version: daily?.version}));
+  if (friend && shift.phase === "done") shift.rematch ??= newRound();
+  storeProgress("run", JSON.stringify({...record, day, id, version: daily?.version, rematch: shift.rematch}));
   if (friend && canSave) {
     try { localStorage.setItem("kad:friend:last", friendLink.url(location.href, friend).search); }
     catch { /* The run itself remains accessible through its link. */ }
@@ -108,7 +117,7 @@ function renderChallengeMode() {
   $("#daily-budget").hidden = !(friend || daily);
   $("#friend-strip").hidden = $("#friend-invite").hidden = $("#friend-board").hidden = !friend;
   $("#day-invite").hidden = !daily;
-  $("#friend-reply").hidden = !friend;
+  $("#friend-reply").hidden = $("#friend-rematch").hidden = !friend;
   $("#daily-remaining").hidden = !daily || daily.archive;
   $("#restart").hidden = Boolean(challenge);
   $("#daily").hidden = true;

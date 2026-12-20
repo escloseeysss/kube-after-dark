@@ -42,17 +42,17 @@
     height: 6px;
     background: var(--color-signal);
   }
-  #handoff-notes .fold { margin-left: auto; width: 14px; height: 14px; flex: none }
+  #handoff-notes .fold, #handoff-toggle .fold { margin-left: auto; width: 14px; height: 14px; flex: none }
   #handoff-notes[open] .fold::after { transform: rotate(0) }
-  :is(#handoff-notes, #handoff-compare) dl {
+  :is(#handoff-notes, #handoff-preview, #handoff-compare) dl {
     display: grid;
     width: 100%;
     grid-template-columns: repeat(2, minmax(0,1fr));
     gap: 1rem;
     overflow-wrap: anywhere;
   }
-  :is(#handoff-notes, #handoff-compare) dt { color: var(--muted); margin-bottom: .32rem }
-  :is(#handoff-notes, #handoff-compare) dl div + div { padding-left: 1rem; border-left: var(--line) }
+  :is(#handoff-notes, #handoff-preview, #handoff-compare) dt { color: var(--muted); margin-bottom: .32rem }
+  :is(#handoff-notes, #handoff-preview, #handoff-compare) dl div + div { padding-left: 1rem; border-left: var(--line) }
   #handoff-notes p { margin-top: .8rem; color: #b7b7bf }
 
   body:has(#handoff-setup[open]) { overflow: hidden }
@@ -65,7 +65,7 @@
     border: 1px solid #ffffff30;
   }
   #handoff-setup::backdrop { background: rgb(0 0 0 / .78); backdrop-filter: blur(4px) }
-  #handoff-setup > :is(header,footer) {
+  #handoff-setup > :is(header,footer), #handoff-controls {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -77,8 +77,36 @@
   #handoff-setup .invite-scene { padding-block: clamp(1.1rem,3svh,2.25rem) }
   #handoff-caption { display: flex; align-items: center; gap: .7rem; color: #c5c5cb }
   #handoff-title { font-size: clamp(1.7rem,6.4vw,2.8rem); letter-spacing: -.055em; line-height: 1; font-weight: 650 }
+  #handoff-controls { border-bottom: var(--line); color: var(--muted) }
+  #handoff-toggle {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    min-height: 44px;
+    font-size: .91rem;
+    font-weight: 600;
+    color: var(--color-paper);
+  }
+  #handoff-toggle:disabled { color: var(--muted) }
+  #handoff-toggle:enabled .fold { color: var(--color-signal) }
+  #handoff-toggle:focus-visible { outline-offset: -2px }
+  #handoff-preview { overflow-wrap: anywhere }
+  #handoff-destination { color: var(--muted) }
+  #handoff-preview h3 {
+    margin-block: .55rem;
+    font-size: clamp(1.35rem, 4vw, 1.8rem);
+    font-weight: 600;
+    letter-spacing: -.04em;
+    line-height: 1.15;
+    color: var(--color-paper);
+  }
+  #handoff-preview h4 {
+    margin-block: 1rem .75rem;
+    padding-top: 1rem;
+    border-top: var(--line);
+    color: var(--color-paper);
+  }
   #handoff-choices { margin-top: .9rem; min-width: 0 }
-  #handoff-choices legend { padding-bottom: .6rem; color: var(--muted) }
   #handoff-choices label {
     display: grid;
     grid-template-columns: 1rem 25% minmax(0,1fr);
@@ -105,15 +133,15 @@
   #handoff-setup button:disabled { cursor: default }
   #handoff-copy:disabled::after { display: none }
   @media (hover:hover) {
-    #pm-handoff:hover, #handoff-play:enabled:hover, #handoff-close:hover, #handoff-compare button:hover, #handoff-notes summary:hover .fold { color: var(--color-signal) }
+    #pm-handoff:hover, #handoff-play:enabled:hover, #handoff-close:hover, #handoff-compare button:hover, #handoff-notes summary:hover .fold, #handoff-toggle:enabled:hover { color: var(--color-signal) }
     #handoff-choices label:has(:enabled):hover { color: var(--color-paper) }
   }
   @media (prefers-reduced-motion:no-preference) {
-    #handoff-setup[open], #handoff-notes[open] dl { animation: settle .25s var(--settle) backwards }
-    #pm-handoff, #handoff-choices label, #handoff-play, #handoff-compare button, #handoff-notes .fold::after { transition: color .18s, transform .18s }
+    #handoff-setup[open], #handoff-notes[open] dl, #handoff-preview:not([hidden]) { animation: settle .25s var(--settle) backwards }
+    #pm-handoff, #handoff-choices label, #handoff-play, #handoff-compare button, #handoff-notes .fold::after, #handoff-toggle { transition: color .18s, transform .18s }
   }
   @media (min-height:34rem) {
-    #handoff-setup[open] { display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; overflow: hidden }
+    #handoff-setup[open] { display: grid; grid-template-rows: auto auto auto minmax(0,1fr) auto; overflow: hidden }
     #handoff-setup .invite-content { overflow-y: auto; scroll-padding-block: .75rem }
   }
   @media (max-width:53rem) {
@@ -124,8 +152,8 @@
   @media (max-width:36rem) {
     #pm-handoff:not([hidden]) { display: grid; grid-template-columns: 1fr auto; gap: .25rem 1rem }
     #pm-handoff span:last-child { grid-area: 1 / 2 / 3 }
-    :is(#handoff-notes, #handoff-compare) dl { grid-template-columns: 1fr; gap: .65rem }
-    :is(#handoff-notes, #handoff-compare) dl div + div { padding-left: 0; border: none }
+    :is(#handoff-notes, #handoff-preview, #handoff-compare) dl { grid-template-columns: 1fr; gap: .65rem }
+    :is(#handoff-notes, #handoff-preview, #handoff-compare) dl div + div { padding-left: 0; border: none }
     #handoff-setup .invite-content { padding-block: .85rem }
     #handoff-setup .invite-scene { padding-block: 1.05rem }
     #handoff-choices label { grid-template-columns: 1rem 1fr; gap: .22rem .8rem; padding-block: .55rem }
@@ -136,6 +164,8 @@
     #handoff-status { font-size: .8rem }
   }
   @media (max-width:22rem) {
+    #handoff-count { letter-spacing: .025em }
+    #handoff-toggle { font-size: .83rem; gap: .46rem }
     #handoff-setup footer { flex-direction: column-reverse; gap: .25rem }
     #handoff-copy { width: 100% }
   }

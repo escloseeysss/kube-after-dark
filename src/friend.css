@@ -1,7 +1,33 @@
 @layer friend {
   .friend :is(.hint, .daily-clock, .daily-stats, .replay-note, [data-text=dayRestored]),
   body:not(.friend) #friend-verdict, #friend-board[hidden], .invite-link[hidden] { display: none }
-  .friend .day-foot { grid-template-columns: 1fr }
+  #friend-rematch:not([hidden]) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-content: center;
+    padding: 1.2rem var(--inset);
+    gap: .42rem .8rem;
+    width: 100%;
+    text-align: left;
+    border-right: var(--line);
+  }
+  #friend-rematch:focus-visible { outline-offset: -4px }
+  #rematch-route { color: var(--muted); font-size: .68rem; letter-spacing: .05em }
+  #rematch-title { font-size: clamp(1.05rem,1.5vw,1.65rem); line-height: 1.24; letter-spacing: -.035em; font-weight: 600 }
+  #friend-rematch svg { grid-area: 1 / 2 / 3 / 3; align-self: center; color: var(--color-signal) }
+  #friend-brief:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .3rem .9rem;
+    border-left: 2px solid var(--color-signal);
+    padding-left: .85rem;
+    margin: .3rem 0 .8rem;
+  }
+  #friend-brief .micro { color: #b7b7bf; letter-spacing: .05em }
+  #friend-brief strong { color: var(--color-paper); letter-spacing: -.015em; font-weight: 600 }
+  .friend .day-tools { column-gap: .85rem; font-size: var(--day-note) }
+  .friend .day-tools .cta { max-width: 100% }
   .friend .brief { padding-block: clamp(2rem,6svh,5rem) }
   html[lang=en] .friend #title { font-size: clamp(2.5rem,4.85vw,5.5rem) }
   .invite-link {
@@ -18,7 +44,7 @@
   #friend-invite svg { color: var(--muted) }
   .pm-foot { flex-wrap: wrap }
   .pm-foot .invite-link { margin-inline-start: auto }
-  .day-tools, .result-tools { flex-wrap: wrap; gap: .4rem 1rem }
+  .day-tools { flex-wrap: wrap; gap: .4rem 1rem }
   #daily .day-tools #daily-card { width: auto; gap: .75em }
   #friend-strip:not([hidden]) {
     display: grid;
@@ -130,21 +156,27 @@
   #friend-play { font-size: .94rem; min-height: 44px }
   #friend-copy { display: inline-flex; align-items: center; justify-content: space-between; gap: .7rem; width: auto; min-height: 3.35rem; color: var(--color-ink); background: var(--color-signal); font-weight: 700; font-size: 1rem }
   @media (hover:hover) {
+    #friend-rematch:hover { background: #ffffff07 }
+    #friend-rematch:hover svg { transform: translateX(.32rem) }
+    #friend-rematch:hover #rematch-route { color: var(--color-paper) }
     .invite-link:hover, #friend-invite:hover svg, #friend-edit:hover span[aria-hidden], #friend-close:hover,
     #friend-play:hover, #friend-again:hover, .invite-target button:enabled:hover { color: var(--color-signal) }
   }
   @media (prefers-reduced-motion:no-preference) {
     #friend-setup[open], #friend-strip:not([hidden]), #friend-board:not([hidden]) { animation: settle .28s var(--settle) backwards }
+    #friend-rematch { transition: background-color .2s }
+    #friend-rematch svg { transition: transform .28s var(--settle) }
+    #friend-brief:not([hidden]) { animation: settle .22s var(--settle) backwards }
     .duel-meter span::after { transition: transform .32s var(--settle) }
     .invite-link, .invite-target button, #friend-invite svg, #friend-edit span[aria-hidden] { transition: color .18s }
   }
   @media (min-width: 53.01rem) and (max-width: 70rem) {
-    .mode-switch svg { display: none }
-    .mode-switch { font-size: .71rem }
     .day-tools { row-gap: .5rem }
   }
   @media (max-width: 53rem) {
     #daily .day-tools { flex-wrap: wrap }
+    #friend-rematch:not([hidden]) { padding-inline: 1rem; gap: .45rem }
+    #rematch-route { font-size: .63rem }
     .friend .frame { grid-template-rows: 4.4rem 1fr 5.5rem }
     #friend-board { padding-inline: 1rem }
     #friend-edit .micro { font-size: .61rem }
@@ -170,10 +202,19 @@
     .duel-meter b { font-size: .63rem }
     .duel-meter span { height: .8rem; mask-size: auto }
     #friend-board { border-right: 0; border-bottom: var(--line) }
-    #daily .day-tools, .result-tools { gap: 0 .75rem }
+    #friend-rematch:not([hidden]) { border-right: none; border-bottom: var(--line); padding-block: 1.15rem }
+    #rematch-title { font-size: 1.25rem }
+    #friend-brief:not([hidden]) { flex-direction: column; gap: .1rem }
+    #daily .day-tools { gap: 0 .75rem }
     #daily .day-tools #daily-card { min-height: 44px; padding-inline: .85rem }
-    .result-tools .invite-link { order: 2 }
     .pm-foot .invite-link { margin-inline-start: 0 }
+  }
+  @media (max-width: 36rem), (max-height: 43rem) {
+    #friend-setup > header, #friend-setup footer { position: sticky; z-index: 2; background: var(--color-ink) }
+    #friend-setup > header { top: 0 }
+    #friend-setup footer { bottom: 0; padding-block: .75rem }
+    #friend-setup .invite-scene { padding-block: 1.2rem }
+    #friend-setup .invite-content { padding-block: .8rem }
   }
   @media (max-width: 32rem) {
     .invite-fields { grid-template-columns: 1fr; gap: 0 }

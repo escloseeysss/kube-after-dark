@@ -7,6 +7,8 @@ const input = $("#command");
 const completions = $("#completions");
 const commandOptions = $("#command-options");
 const dialog = $("#remedy");
+const consoleFix = $("#console-fix");
+const consoleVerify = $("#console-verify");
 const narrow = () => matchMedia("(max-width: 53rem)").matches;
 const node = (tag, className, content = "") => {
   const el = document.createElement(tag);
@@ -25,6 +27,7 @@ function currentShift() {
   if (!sessions.has(key)) {
     const pair = pairs.find(p => p.id === id);
     const shift = senior ? new SeniorShift(pair, night - 1) : new Shift(pair, night - 1);
+    if (!senior) shift.order = initialPracticeOrder(shift);
     sessions.set(key, shift);
   }
   return sessions.get(key);
@@ -78,6 +81,7 @@ if (window.ResizeObserver) {
   const resizeTables = new ResizeObserver(entries => entries.forEach(entry => fitColumns(entry.target)));
   resizeTables.observe(logView);
   resizeTables.observe(pm);
+  resizeTables.observe(dialog);
 }
 all("#postmortem details").forEach(el => el.addEventListener("toggle", () => {
   if (el.open) fitColumns(el);
@@ -85,6 +89,7 @@ all("#postmortem details").forEach(el => el.addEventListener("toggle", () => {
 document.fonts?.ready.then(() => {
   fitColumns(logView);
   fitColumns(pm);
+  fitColumns(dialog);
 });
 
 function makeRecord(entry) {
@@ -135,12 +140,23 @@ const inventory = [
 ];
 
 function extraCommands() {
-  return inventory.filter(item => !run.pair.commands.some(check => check.cmd === item.cmd));
+  const items = inventory.filter(item => !run.pair.commands.some(check => check.cmd === item.cmd) &&
+    run.read("kubectl " + item.cmd, false));
+  if (["checkout", "ledger"].includes(run.pair.id)) {
+    const service = run.pair.id === "ledger" ? "postgres" : "checkout";
+    items.push({cmd: "get endpointslices -l kubernetes.io/service-name=" + service,
+      label: {en: "Service endpoints", ru: "Адреса сервиса"}});
+  }
+  return items;
 }
 
 function commandList() {
   const list = node("div", "command-list");
-  [...run.pair.commands, ...extraCommands()].forEach(({cmd}, i) => {
+  const commands = [...run.pair.commands, ...extraCommands()];
+  const order = [...run.order.checks];
+  for (let i = run.pair.commands.length; i < commands.length; i++) order.push(i);
+  order.forEach(i => {
+    const {cmd} = commands[i];
     if (run.phase === "verify" && i !== run.night.verify) return;
     const button = node("button", "", "kubectl " + cmd);
     button.type = "button";
@@ -154,8 +170,9 @@ function commandList() {
 function renderChecks() {
   const checks = $("#quick-checks");
   checks.replaceChildren();
-  run.pair.commands.forEach(({cmd, label, quick}, i) => {
-    if (quick === false) return;
+  const quick = run.order.checks.filter(i => run.pair.commands[i].quick !== false);
+  quick.forEach((i, position) => {
+    const {cmd, label} = run.pair.commands[i];
     const button = node("button", "check-action");
     button.type = "button";
     button.dataset.check = i;
@@ -167,7 +184,7 @@ function renderChecks() {
     const status = clue ? text("Улика", "Evidence") : seen ? text("Проверено", "Checked") : "";
     const icon = node("i", seen ? "checkmark" : "return-arrow");
     icon.setAttribute("aria-hidden", "true");
-    button.append(node("span", "order font-mono", pad(i + 1)), node("span", "check-label", label[language]),
+    button.append(node("span", "order font-mono", pad(position + 1)), node("span", "check-label", label[language]),
       node("span", "sr-only", status), icon);
     checks.append(button);
   });
@@ -175,10 +192,14 @@ function renderChecks() {
 
 function renderTip() {
   const tip = $("#console-tip");
-  if (senior) tip.textContent = seniorTip();
+  const expanded = !senior && panel.classList.contains("wide");
+  consoleFix.hidden = !expanded || !run.ready || run.phase !== "inspect";
+  consoleVerify.hidden = !expanded || run.phase !== "verify";
+  consoleVerify.querySelector("code").textContent = consoleVerify.hidden ? "" : "kubectl " + run.pair.commands[run.night.verify].cmd;
+  if (!consoleFix.hidden || !consoleVerify.hidden) tip.textContent = "";
+  else if (senior) tip.textContent = seniorTip();
   else if (run.phase === "done") tip.textContent = text("Проверка пройдена. Инцидент закрыт.", "Recovery verified. Incident closed.");
   else if (run.phase === "verify") tip.textContent = text("Осталось подтвердить восстановление.", "Verify recovery to close this incident.");
-  else if (run.ready && panel.classList.contains("wide")) tip.textContent = text("Обе улики найдены. Сверни терминал, чтобы выбрать решение.", "Both clues found. Collapse the terminal to choose a fix.");
   else if (run.ready) tip.textContent = text("Обе улики найдены. Выбери решение.", "Both clues found. Choose a fix.");
   else if (run.clues === 1) tip.textContent = text("Одна улика найдена. Проверь ещё одну гипотезу.", "One clue found. Test another hypothesis.");
   else tip.textContent = text("Найди две улики. Введи help или выбери проверку.", "Find two clues. Type help or select a check.");
@@ -298,11 +319,13 @@ function afterCommand(command, firstCheck = null) {
 }
 
 function revealAction(block = "nearest") {
-  if (senior || !run.ready || run.phase === "done" || panel.classList.contains("wide")) return false;
-  const button = $(run.phase === "verify" ? "#verify-command" : "#choose-fix");
+  if (senior || !run.ready || run.phase === "done") return false;
+  const wide = panel.classList.contains("wide");
+  const button = wide ? panel.querySelector(".console-action:not([hidden])")
+    : $(run.phase === "verify" ? "#verify-command" : "#choose-fix");
   input.blur();
   button.focus({preventScroll: true});
-  button.scrollIntoView({block});
+  if (!wide) button.scrollIntoView({block});
   return true;
 }
 
@@ -377,9 +400,11 @@ function hideCompletions() {
 function showCompletions() {
   const raw = input.value.trim();
   if (senior || !raw || run.phase === "done") return hideCompletions();
-  const items = completeCommand(run.pair, raw).filter(cmd =>
+  const commands = run.order.checks.map(i => run.pair.commands[i]);
+  const items = completeCommand(run.pair, raw, commands).filter(cmd =>
     run.phase !== "verify" || lookupCommand(run.pair, cmd) === run.night.verify);
-  if (!items.length && run.phase === "inspect") items.push(...completeCommand(run.pair, raw, extraCommands()));
+  const extras = !items.length && run.phase === "inspect" ? extraCommands() : [];
+  if (extras.length) items.push(...completeCommand(run.pair, raw, extras));
   if (!items.length || (items.length === 1 && raw === items[0])) return hideCompletions();
   completion = {items, index: -1};
   const label = text("Команды", "Commands");
@@ -392,7 +417,7 @@ function showCompletions() {
     option.id = "candidate-" + i;
     option.setAttribute("role", "option");
     option.setAttribute("aria-selected", "false");
-    const check = run.pair.commands[lookupCommand(run.pair, cmd)] || inventory.find(item => "kubectl " + item.cmd === cmd);
+    const check = run.pair.commands[lookupCommand(run.pair, cmd)] || extras.find(item => "kubectl " + item.cmd === cmd);
     option.append(node("code", "font-mono", cmd), node("span", "", check.label[language]));
     return option;
   }));
@@ -483,27 +508,80 @@ function pop(title, ...children) {
   if (!dialog.open) dialog.showModal();
 }
 
-function fixes() {
+function fixEvidence(check, position) {
+  const details = node("details", "fix-evidence");
+  const summary = node("summary", "");
+  const item = run.pair.commands[check];
+  const command = run.commands.get(check) || "kubectl " + item.cmd;
+  summary.append(node("span", "font-mono", pad(position + 1)), item.label[language], node("i", "fold"));
+  const output = node("div", "fix-output");
+  output.append(promptLine(command));
+  printOutput(output, run.read(command, false).output);
+  const table = output.querySelector(".columns");
+  if (table) {
+    table.tabIndex = 0;
+    details.ontoggle = () => { if (details.open) fitColumns(output); };
+  }
+  details.append(summary, output);
+  return details;
+}
+
+function renderChoices() {
   const {pair, ready, misses, night: problem} = run;
-  const intro = ready
-    ? text("Какая мера устранит сбой? Каждый неверный выбор стоит 20 баллов.", "Which change resolves the fault? Each wrong choice costs 20 points.")
-    : text("Сначала найди две улики. Проверки бесплатны.", "Find both clues first. Checks are free.");
-  const items = [node("p", "", intro)];
-  pair.fixes.forEach((choice, index) => {
+  $("#fix-score").textContent = $("#points").textContent;
+  const items = [];
+  run.order.fixes.forEach((index, position) => {
+    const scale = run.legacyFixes && index === pair.extra.scale.index ? pair.extra.scale : null;
+    const choice = scale ? scale.fix : pair.fixes[index];
     const option = node("button", "fix-choice");
     option.type = "button";
     option.dataset.fix = index;
-    option.append(node("span", "font-mono", String.fromCharCode(65 + index)), choice[language]);
+    option.append(node("span", "font-mono", "ABC"[position]), choice[language]);
     option.disabled = !ready || misses.has(index);
     items.push(option);
     if (misses.has(index)) {
-      const feedback = node("p", "wrong-choice", problem.feedback[index][language]);
+      const feedback = node("p", "wrong-choice", (scale ? scale.feedback : problem.feedback[index])[language]);
       feedback.setAttribute("role", "alert");
       items.push(feedback);
     }
   });
-  pop(text("Выбрать решение", "Choose a fix"), ...items);
+  $("#fix-choices").replaceChildren(...items);
 }
+
+function fixes() {
+  if (senior || run.phase !== "inspect") return;
+  const sheet = node("div", "fix-panel");
+  const header = node("div", "fix-meta micro");
+  const score = node("span", "");
+  score.id = "fix-score";
+  header.append(node("span", "", $("#dispatch-id").textContent + " / " + $("#dispatch-night").textContent), score);
+
+  const clues = node("section", "fix-clues");
+  const heading = node("h3", "");
+  heading.append(text("Улики из терминала", "Terminal evidence"), node("span", "font-mono", run.clues + "/2"));
+  const found = [...run.checked].filter(check => run.night.evidence.includes(check));
+  clues.append(heading, ...found.map(fixEvidence));
+  if (!run.ready) {
+    clues.append(node("p", "", run.clues
+      ? text("Найди ещё одну улику, чтобы выбрать решение.", "Find one more clue to unlock the fixes.")
+      : text("Найди две улики в терминале. Проверки бесплатны.", "Find two clues in the terminal. Checks are free.")));
+  }
+
+  const actions = node("section", "fix-actions");
+  const title = node("h3", "");
+  title.append(text("Варианты", "Fixes"), node("span", "", "−" + scoring.mistake + text(" за ошибку", " per mistake")));
+  const choices = node("div", "");
+  choices.id = "fix-choices";
+  actions.append(title, choices);
+  sheet.append(header, clues, actions);
+  pop(text("Выбрать решение", "Choose a fix"), sheet);
+  renderChoices();
+  dialog.scrollTop = 0;
+}
+
+dialog.addEventListener("close", () => {
+  if (!dialog.open) dialog.querySelector(".fix-panel")?.remove();
+});
 
 function labelExpansion(expanded) {
   const button = $("#expand");
@@ -524,7 +602,7 @@ function expandConsole(expanded) {
 
 $("#expand").onclick = () => expandConsole(!panel.classList.contains("wide"));
 $("#erase").onclick = clearOutput;
-$("#choose-fix").onclick = () => { if (!senior) fixes(); };
+$("#choose-fix").onclick = consoleFix.onclick = fixes;
 $("#commands").onclick = () => senior ? openReference() : pop(text("Команды", "Commands"), commandList(),
   node("p", "", text("Tab дополняет ввод. Стрелки ↑ и ↓ листают историю. Команда clear очищает экран.", "Tab completes input. Use ↑ and ↓ for history. Type clear to clear the screen.")));
 $("#get-hint").onclick = () => {
@@ -537,7 +615,9 @@ $("#get-hint").onclick = () => {
   $("#points").textContent = run.score + text(" баллов", " pts");
   pop(text("Подсказка", "Hint"), node("p", "", run.night.hint[language]));
 };
-$("#verify-command").onclick = () => { if (!senior) diagnose(run.night.verify); };
+$("#verify-command").onclick = consoleVerify.onclick = () => {
+  if (!senior && run.phase === "verify") diagnose(run.night.verify);
+};
 $("#restart").onclick = () => {
   if (challenge) return;
   const reset = node("button", "restart-confirm", text("Начать заново", "Restart"));
@@ -561,10 +641,10 @@ document.addEventListener("click", event => {
     if (run.phase === "verify") {
       dialog.close();
       drawLog(true);
-      if (narrow()) revealAction();
+      if (narrow() || panel.classList.contains("wide")) revealAction();
       else $("#verify-command").focus({preventScroll:true});
     } else {
-      fixes();
+      renderChoices();
       dialog.querySelector(".fix-choice:enabled")?.focus();
     }
   } else if (check !== undefined || shortcut !== undefined) {
@@ -581,9 +661,9 @@ document.addEventListener("keydown", event => {
   if (senior || view !== "terminal" || run.phase !== "inspect" || document.querySelector("dialog[open]")) return;
   if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.target === input) return;
   if (/^[1-6]$/.test(event.key)) {
-    const check = run.pair.commands[Number(event.key) - 1];
-    if (check && check.quick !== false) {
-      diagnose(Number(event.key) - 1);
+    const button = $("#quick-checks").children[Number(event.key) - 1];
+    if (button) {
+      diagnose(Number(button.dataset.check));
       input.blur();
     }
   }

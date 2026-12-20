@@ -82,15 +82,32 @@ if (window.IntersectionObserver) {
   showPeaks(incidents[1]);
 }
 
+const nightGroups = all(".result-night");
+for (const button of all(".result-caption button")) {
+  button.onclick = () => {
+    const heading = document.getElementById(button.getAttribute("aria-controls"));
+    heading.focus({preventScroll: true});
+    heading.closest(".result-night").scrollIntoView({
+      block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"
+    });
+  };
+}
+
 const resultRows = resultSlots.map(slot => {
+  const group = nightGroups[slot.number - 1];
+  const mark = document.createElement("i");
+  group.querySelector(".night-trace").append(mark);
   const button = $("#result-template").content.firstElementChild.cloneNode(true);
   button.dataset.result = slot.id;
   button.querySelector(".result-ticket").textContent = slot.ticket;
   button.onclick = () => openSlot(slot, summaryPreview ? "summary" : null);
-  button.onpointerenter = () => showPeaks(slot.scene);
-  button.onfocus = () => showPeaks(slot.scene);
-  all(".results-table")[slot.number - 1].append(button);
-  return button;
+  button.onpointerenter = button.onfocus = () => {
+    showPeaks(slot.scene);
+    mark.classList.add("highlight");
+  };
+  button.onpointerleave = button.onblur = () => mark.classList.remove("highlight");
+  group.querySelector(".results-table").append(button);
+  return {button, mark};
 });
 $(".result-list").onpointerleave = () => showPeaks(incidents[1]);
 
@@ -110,6 +127,7 @@ function renderResults() {
   put("#log-count", summaryPreview ? "" : progress);
   put("#result-total", points);
   put("#result-maximum", possible);
+  put("#result-percent", (points / possible).toLocaleString(language, {style: "percent", maximumFractionDigits: 2}));
   put("#result-hints", pad(senior ? sheet.verifications : hints));
   put("#result-misses", pad(misses));
   put("#result-base", count ? "+" + count * scoreCap : "0");
@@ -119,19 +137,22 @@ function renderResults() {
   put("#result-continue span", summaryPreview || !started ? text("Начать смену", "Start shift")
     : complete ? text("Новая смена", "New shift") : text("Продолжить смену", "Resume shift"));
 
-  all(".result-night").forEach((group, i) => {
+  nightGroups.forEach((group, i) => {
     const subset = items.filter(slot => slot.number === i + 1);
     const sum = subset.reduce((total, row) => total + row.points, 0);
     group.querySelector(".subtotal").textContent = sum + " / " + subset.length * scoreCap;
     group.classList.toggle("complete", subset.every(row => row.resolved));
   });
   items.forEach(({ticket, scene, number, resolved, label, points, shift}, i) => {
-    const button = resultRows[i];
+    const {button, mark} = resultRows[i];
     const title = scene.title[language];
     const action = resolved ? text("Открыть разбор", "Open postmortem") : text("Открыть терминал", "Open terminal");
     button.classList.toggle("resolved", resolved);
-    button.style.setProperty("--score", points / scoreCap);
-    button.classList.toggle("active-case", !resolved && Boolean(hasActivity(shift)));
+    const active = !resolved && Boolean(hasActivity(shift));
+    button.classList.toggle("active-case", active);
+    mark.classList.toggle("active-case", active);
+    mark.classList.toggle("resolved", resolved);
+    for (const el of [button, mark]) el.style.setProperty("--score", points / scoreCap);
     button.querySelector("strong").textContent = title;
     button.querySelector(".result-text span").textContent = label;
     button.querySelector(".row-score").textContent = resolved ? points : "—";
@@ -147,7 +168,8 @@ function renderResults() {
   $("#result-copy").hidden = !count;
   $("#result-victory").hidden = $("#result-invite").hidden = Boolean(summaryPreview || !count);
   if (!$("#result-victory").hidden) {
-    put("#result-victory", text("Карточка победы", "Victory card") + " · " + winningSlot().ticket);
+    put("#result-victory span", text("Карточка победы", "Victory card"));
+    put("#result-victory small", winningSlot().ticket);
   }
   if (count) {
     file.download = "kube-after-dark-" + (senior ? "senior-" : summaryPreview ? "example-" : "") + "shift-" + language + ".md";
